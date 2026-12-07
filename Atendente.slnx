@@ -5,4 +5,9 @@
     <Project Path="src/Atendente.Domain/Atendente.Domain.csproj" />
     <Project Path="src/Atendente.Infrastructure/Atendente.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Atendente.Application.Tests/Atendente.Application.Tests.csproj" />
+    <Project Path="tests/Atendente.Domain.Tests/Atendente.Domain.Tests.csproj" />
+    <Project Path="tests/Atendente.Integration.Tests/Atendente.Integration.Tests.csproj" />
+  </Folder>
 </Solution>
