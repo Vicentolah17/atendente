@@ -1,3 +1,4 @@
+using Atendente.Infrastructure;
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -34,6 +35,8 @@ try
 
     builder.Services.AddHealthChecks()
         .AddNpgSql(connectionStringPostgres, name: "postgres", tags: ["db"], timeout: TimeSpan.FromSeconds(3));
+
+    builder.Services.AddInfrastructure(builder.Configuration);
 
     builder.Services.AddControllers();
     builder.Services.AddOpenApi();

@@ -87,11 +87,22 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
    docker compose up -d
    ```
 
-3. Store the connection string with [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), using the same password and port as `.env`:
+3. Store the secrets with [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets). The connection string uses the same password and port as `.env`:
 
    ```bash
    dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=atendente;Username=atendente;Password=YOUR_PASSWORD" --project src/Atendente.Api
    ```
+
+   The WhatsApp Cloud API settings are validated at startup, so the API does not start without them. Placeholder values are enough until you connect a real Meta app:
+
+   ```bash
+   dotnet user-secrets set "WhatsApp:VerifyToken" "any-random-string" --project src/Atendente.Api
+   dotnet user-secrets set "WhatsApp:AppSecret" "YOUR_META_APP_SECRET" --project src/Atendente.Api
+   dotnet user-secrets set "WhatsApp:AccessToken" "YOUR_META_ACCESS_TOKEN" --project src/Atendente.Api
+   dotnet user-secrets set "WhatsApp:PhoneNumberId" "123456789012345" --project src/Atendente.Api
+   ```
+
+   `WhatsApp:GraphApiVersion` comes from `appsettings.json`. In production, use environment variables with a double underscore, such as `WhatsApp__AccessToken`.
 
 4. Run the API and check its health:
 
