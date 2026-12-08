@@ -1,4 +1,5 @@
 using Atendente.Application.Mensageria;
+using Atendente.Application.Tenancy;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.WhatsApp.Webhook;
@@ -10,8 +11,8 @@ namespace Atendente.Infrastructure.Mensageria;
 
 /// <summary>
 /// Pega uma mensagem da fila, entrega ao caso de uso e grava o resultado.
-/// Cada mensagem tem o próprio escopo de injeção de dependência: DbContext novo e,
-/// na Fase 2, o tenant (clínica) definido só para ela.
+/// Cada mensagem tem o próprio escopo de injeção de dependência: DbContext novo e
+/// o tenant (clínica) da mensagem definido só para ela.
 /// </summary>
 public sealed class ProcessadorDaFila(
     IServiceScopeFactory escopos,
@@ -35,7 +36,14 @@ public sealed class ProcessadorDaFila(
             return false;
         }
 
-        using var _ = logger.BeginScope(new Dictionary<string, object> { ["Wamid"] = mensagem.Wamid });
+        // A fila é lida sem filtro de clínica; a partir daqui, tudo no escopo é da clínica da mensagem.
+        escopo.ServiceProvider.GetRequiredService<ITenantContext>().Definir(mensagem.ClinicaId);
+
+        using var _ = logger.BeginScope(new Dictionary<string, object>
+        {
+            ["Wamid"] = mensagem.Wamid,
+            ["ClinicaId"] = mensagem.ClinicaId,
+        });
 
         try
         {

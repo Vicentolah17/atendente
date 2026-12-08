@@ -22,6 +22,92 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Atendente.Domain.Clinicas.Clinica", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criada_em");
+
+                    b.Property<string>("Endereco")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("endereco");
+
+                    b.Property<string>("FusoHorario")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("fuso_horario");
+
+                    b.Property<string>("Nicho")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("nicho");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("nome");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_clinicas");
+
+                    b.ToTable("clinicas", (string)null);
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Clinicas.NumeroWhatsApp", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClinicaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<string>("PhoneNumberId")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone_number_id");
+
+                    b.Property<string>("TokenCriptografado")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("token_criptografado");
+
+                    b.Property<string>("WabaId")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("waba_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_numeros_whatsapp");
+
+                    b.HasIndex("ClinicaId")
+                        .HasDatabaseName("ix_numeros_whatsapp_clinica_id");
+
+                    b.HasIndex("PhoneNumberId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_numeros_whatsapp_phone_number_id");
+
+                    b.ToTable("numeros_whatsapp", (string)null);
+                });
+
             modelBuilder.Entity("Atendente.Domain.Mensageria.Mensagem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -31,6 +117,10 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.Property<DateTimeOffset>("AtualizadaEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizada_em");
+
+                    b.Property<Guid>("ClinicaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clinica_id");
 
                     b.Property<string>("Conteudo")
                         .IsRequired()
@@ -78,6 +168,9 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.HasKey("Id")
                         .HasName("pk_mensagens");
 
+                    b.HasIndex("ClinicaId")
+                        .HasDatabaseName("ix_mensagens_clinica_id");
+
                     b.HasIndex("Wamid")
                         .IsUnique()
                         .HasDatabaseName("ix_mensagens_wamid");
@@ -94,6 +187,10 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.Property<DateTimeOffset>("AtualizadaEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizada_em");
+
+                    b.Property<Guid>("ClinicaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clinica_id");
 
                     b.Property<DateTimeOffset>("CriadaEm")
                         .HasColumnType("timestamp with time zone")
@@ -132,6 +229,9 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.HasKey("Id")
                         .HasName("pk_mensagens_entrada");
 
+                    b.HasIndex("ClinicaId")
+                        .HasDatabaseName("ix_mensagens_entrada_clinica_id");
+
                     b.HasIndex("Wamid")
                         .IsUnique()
                         .HasDatabaseName("ix_mensagens_entrada_wamid");
@@ -140,6 +240,41 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasDatabaseName("ix_mensagens_entrada_status_proximo_processamento_em");
 
                     b.ToTable("mensagens_entrada", (string)null);
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Clinicas.NumeroWhatsApp", b =>
+                {
+                    b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
+                        .WithMany("NumerosWhatsApp")
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_numeros_whatsapp_clinicas_clinica_id");
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Mensageria.Mensagem", b =>
+                {
+                    b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mensagens_clinicas_clinica_id");
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Mensageria.MensagemEntrada", b =>
+                {
+                    b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_mensagens_entrada_clinicas_clinica_id");
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Clinicas.Clinica", b =>
+                {
+                    b.Navigation("NumerosWhatsApp");
                 });
 #pragma warning restore 612, 618
         }

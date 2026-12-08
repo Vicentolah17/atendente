@@ -2,6 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Atendente.Infrastructure.WhatsApp;
 
+/// <summary>
+/// Configuração do app da Meta, igual para todas as clínicas. O número e o token de envio
+/// são de cada clínica e ficam no banco (tabela numeros_whatsapp, token criptografado).
+/// </summary>
 public sealed class WhatsAppOptions
 {
     public const string Secao = "WhatsApp";
@@ -13,13 +17,6 @@ public sealed class WhatsAppOptions
     /// <summary>Segredo do app da Meta, usado para validar a assinatura de cada webhook.</summary>
     [Required]
     public string AppSecret { get; init; } = string.Empty;
-
-    [Required]
-    public string AccessToken { get; init; } = string.Empty;
-
-    [Required]
-    [RegularExpression(@"^\d+$", ErrorMessage = "PhoneNumberId deve conter só dígitos.")]
-    public string PhoneNumberId { get; init; } = string.Empty;
 
     [Required]
     [RegularExpression(@"^v\d+\.\d+$", ErrorMessage = "GraphApiVersion deve seguir o formato v26.0.")]

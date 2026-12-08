@@ -1,4 +1,5 @@
 using Atendente.Infrastructure.Mensageria;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -27,8 +28,6 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Postgres", ConnectionStringPostgres);
         builder.UseSetting("WhatsApp:VerifyToken", VerifyToken);
         builder.UseSetting("WhatsApp:AppSecret", AppSecret);
-        builder.UseSetting("WhatsApp:AccessToken", "access-token-de-teste");
-        builder.UseSetting("WhatsApp:PhoneNumberId", "123456789012345");
         builder.UseSetting("WhatsApp:GraphApiVersion", "v26.0");
 
         builder.ConfigureTestServices(services =>
@@ -36,6 +35,9 @@ public class ApiFactory : WebApplicationFactory<Program>
             var worker = services.Single(s =>
                 s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(WorkerDaFila));
             services.Remove(worker);
+
+            // Chaves só em memória: os testes não tocam nas chaves de verdade guardadas na máquina.
+            services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
         });
     }
 }

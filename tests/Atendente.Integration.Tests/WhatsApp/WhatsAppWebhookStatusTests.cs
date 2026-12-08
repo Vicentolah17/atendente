@@ -51,6 +51,30 @@ public class WhatsAppWebhookStatusTests(ApiComPostgresFactory api)
     }
 
     [Fact]
+    public async Task Receber_StatusDeNumeroSemClinica_Retorna200SemAtualizar()
+    {
+        var wamid = await RegistrarEnviada();
+
+        var resposta = await Enviar(WebhookDeTeste.ComStatusDoNumero(
+            ClinicasDeTeste.NovoPhoneNumberId(), WebhookDeTeste.StatusDeEntrega(wamid, "read")));
+
+        Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
+        Assert.Equal(StatusEntrega.Aceita, (await Buscar(wamid)).StatusEntrega);
+    }
+
+    [Fact]
+    public async Task Receber_StatusPeloNumeroDeOutraClinica_NaoAtualizaAMensagem()
+    {
+        var wamid = await RegistrarEnviada();
+        var outroNumero = ClinicasDeTeste.NovoPhoneNumberId();
+        await ClinicasDeTeste.CadastrarAsync(api.Services, outroNumero);
+
+        await Enviar(WebhookDeTeste.ComStatusDoNumero(outroNumero, WebhookDeTeste.StatusDeEntrega(wamid, "read")));
+
+        Assert.Equal(StatusEntrega.Aceita, (await Buscar(wamid)).StatusEntrega);
+    }
+
+    [Fact]
     public async Task Receber_StatusDeMensagemQueNaoEnviamos_Retorna200()
     {
         var resposta = await Enviar(WebhookDeTeste.ComStatusDeEntrega($"wamid.desconhecido-{Guid.NewGuid():N}"));
@@ -67,7 +91,7 @@ public class WhatsAppWebhookStatusTests(ApiComPostgresFactory api)
     private async Task<string> RegistrarEnviada()
     {
         var wamid = $"wamid.resposta-{Guid.NewGuid():N}";
-        await using var escopo = api.Services.CreateAsyncScope();
+        await using var escopo = api.CriarEscopoDaClinica();
         var contexto = escopo.ServiceProvider.GetRequiredService<IAppDbContext>();
         contexto.Mensagens.Add(Mensagem.CriarTextoEnviado(wamid, "Oi", DateTimeOffset.UtcNow));
         await contexto.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -76,7 +100,7 @@ public class WhatsAppWebhookStatusTests(ApiComPostgresFactory api)
 
     private async Task<Mensagem> Buscar(string wamid)
     {
-        await using var escopo = api.Services.CreateAsyncScope();
+        await using var escopo = api.CriarEscopoDaClinica();
         return await escopo.ServiceProvider.GetRequiredService<IAppDbContext>().Mensagens
             .SingleAsync(m => m.Wamid == wamid, TestContext.Current.CancellationToken);
     }

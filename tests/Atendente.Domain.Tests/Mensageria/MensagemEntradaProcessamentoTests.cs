@@ -5,6 +5,8 @@ namespace Atendente.Domain.Tests.Mensageria;
 public class MensagemEntradaProcessamentoTests
 {
     private static readonly DateTimeOffset Agora = new(2026, 12, 8, 14, 30, 0, TimeSpan.Zero);
+
+    private static readonly Guid ClinicaId = Guid.CreateVersion7(Agora);
     private static readonly TimeSpan TempoLimite = TimeSpan.FromMinutes(5);
     private static readonly PoliticaDeTentativas Politica = new(3, TimeSpan.FromSeconds(10));
 
@@ -137,5 +139,5 @@ public class MensagemEntradaProcessamentoTests
     }
 
     private static MensagemEntrada NovaMensagem() =>
-        MensagemEntrada.Criar("wamid.ficticio-0001", """{"messages":[]}""", Agora);
+        MensagemEntrada.Criar(ClinicaId, "wamid.ficticio-0001", """{"messages":[]}""", Agora);
 }

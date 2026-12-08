@@ -13,23 +13,23 @@ public class AtualizarStatusMensagemTests(ApiComPostgresFactory postgres)
     [Fact]
     public async Task ExecutarAsync_StatusDeMensagemEnviada_AtualizaNoBanco()
     {
-        var servicos = await CriarServicos();
-        var wamid = await RegistrarEnviada(servicos);
+        var fila = await CriarFila();
+        var wamid = await RegistrarEnviada(fila);
 
-        await Executar(servicos, new StatusRecebido(wamid, StatusEntrega.Entregue, Erro: null));
+        await Executar(fila, new StatusRecebido(wamid, StatusEntrega.Entregue, Erro: null));
 
-        Assert.Equal(StatusEntrega.Entregue, (await Buscar(servicos, wamid)).StatusEntrega);
+        Assert.Equal(StatusEntrega.Entregue, (await Buscar(fila, wamid)).StatusEntrega);
     }
 
     [Fact]
     public async Task ExecutarAsync_Falhou_GravaOMotivo()
     {
-        var servicos = await CriarServicos();
-        var wamid = await RegistrarEnviada(servicos);
+        var fila = await CriarFila();
+        var wamid = await RegistrarEnviada(fila);
 
-        await Executar(servicos, new StatusRecebido(wamid, StatusEntrega.Falhou, "131026 Message undeliverable"));
+        await Executar(fila, new StatusRecebido(wamid, StatusEntrega.Falhou, "131026 Message undeliverable"));
 
-        var mensagem = await Buscar(servicos, wamid);
+        var mensagem = await Buscar(fila, wamid);
         Assert.Equal(StatusEntrega.Falhou, mensagem.StatusEntrega);
         Assert.Equal("131026 Message undeliverable", mensagem.ErroEntrega);
     }
@@ -37,57 +37,57 @@ public class AtualizarStatusMensagemTests(ApiComPostgresFactory postgres)
     [Fact]
     public async Task ExecutarAsync_WamidDesconhecido_IgnoraSemErro()
     {
-        var servicos = await CriarServicos();
+        var fila = await CriarFila();
 
-        await Executar(servicos, new StatusRecebido("wamid.de-fora-do-sistema", StatusEntrega.Lida, Erro: null));
+        await Executar(fila, new StatusRecebido("wamid.de-fora-do-sistema", StatusEntrega.Lida, Erro: null));
     }
 
     [Fact]
     public async Task ExecutarAsync_EntregueELidaAoMesmoTempo_TerminaSempreLida()
     {
-        var servicos = await CriarServicos();
+        var fila = await CriarFila();
         var wamids = new List<string>();
         for (var i = 0; i < 10; i++)
         {
-            wamids.Add(await RegistrarEnviada(servicos));
+            wamids.Add(await RegistrarEnviada(fila));
         }
 
         // Cada mensagem recebe "delivered" e "read" em paralelo, cada um no seu escopo, como dois webhooks.
         await Task.WhenAll(wamids.SelectMany(wamid => new[]
         {
-            Task.Run(() => Executar(servicos, new StatusRecebido(wamid, StatusEntrega.Entregue, Erro: null))),
-            Task.Run(() => Executar(servicos, new StatusRecebido(wamid, StatusEntrega.Lida, Erro: null))),
+            Task.Run(() => Executar(fila, new StatusRecebido(wamid, StatusEntrega.Entregue, Erro: null))),
+            Task.Run(() => Executar(fila, new StatusRecebido(wamid, StatusEntrega.Lida, Erro: null))),
         }));
 
         foreach (var wamid in wamids)
         {
-            Assert.Equal(StatusEntrega.Lida, (await Buscar(servicos, wamid)).StatusEntrega);
+            Assert.Equal(StatusEntrega.Lida, (await Buscar(fila, wamid)).StatusEntrega);
         }
     }
 
-    private async Task<ServiceProvider> CriarServicos() =>
-        (await FilaDeTeste.CriarAsync(postgres, configurar: services => services.AddApplication())).Servicos;
+    private Task<FilaDeTeste> CriarFila() =>
+        FilaDeTeste.CriarAsync(postgres, configurar: services => services.AddApplication());
 
-    private static async Task<string> RegistrarEnviada(ServiceProvider servicos)
+    private static async Task<string> RegistrarEnviada(FilaDeTeste fila)
     {
         var wamid = $"wamid.resposta-{Guid.NewGuid():N}";
-        await using var escopo = servicos.CreateAsyncScope();
+        await using var escopo = fila.CriarEscopoDaClinica();
         var contexto = escopo.ServiceProvider.GetRequiredService<IAppDbContext>();
         contexto.Mensagens.Add(Mensagem.CriarTextoEnviado(wamid, "Oi", FilaDeTeste.Inicio));
         await contexto.SaveChangesAsync(TestContext.Current.CancellationToken);
         return wamid;
     }
 
-    private static async Task Executar(ServiceProvider servicos, StatusRecebido status)
+    private static async Task Executar(FilaDeTeste fila, StatusRecebido status)
     {
-        await using var escopo = servicos.CreateAsyncScope();
+        await using var escopo = fila.CriarEscopoDaClinica();
         await escopo.ServiceProvider.GetRequiredService<IAtualizarStatusMensagem>()
             .ExecutarAsync(status, TestContext.Current.CancellationToken);
     }
 
-    private static async Task<Mensagem> Buscar(ServiceProvider servicos, string wamid)
+    private static async Task<Mensagem> Buscar(FilaDeTeste fila, string wamid)
     {
-        await using var escopo = servicos.CreateAsyncScope();
+        await using var escopo = fila.CriarEscopoDaClinica();
         return await escopo.ServiceProvider.GetRequiredService<IAppDbContext>().Mensagens
             .SingleAsync(m => m.Wamid == wamid, TestContext.Current.CancellationToken);
     }

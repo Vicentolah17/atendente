@@ -4,6 +4,10 @@ namespace Atendente.Domain.Mensageria;
 /// Mensagem recebida pelo webhook do WhatsApp e guardada para o worker processar depois.
 /// O webhook só grava e responde: o trabalho pesado (IA, envio) acontece fora da requisição.
 /// </summary>
+/// <remarks>
+/// Tem ClinicaId, mas não implementa IPertenceAClinica: o worker lê a fila de todas as clínicas
+/// e só define a clínica depois de reservar a mensagem, a partir desta ClinicaId.
+/// </remarks>
 public sealed class MensagemEntrada
 {
     public const int TamanhoMaximoWamid = 256;
@@ -11,6 +15,9 @@ public sealed class MensagemEntrada
     public const int TamanhoMaximoErro = 2000;
 
     public Guid Id { get; private set; }
+
+    /// <summary>Clínica dona do número que recebeu a mensagem, descoberta pelo phone_number_id.</summary>
+    public Guid ClinicaId { get; private set; }
 
     /// <summary>Id da mensagem na Meta. Único: a Meta reenvia o mesmo webhook se não recebe 200 a tempo.</summary>
     public string Wamid { get; private set; } = string.Empty;
@@ -37,8 +44,13 @@ public sealed class MensagemEntrada
     {
     }
 
-    public static MensagemEntrada Criar(string wamid, string payloadBruto, DateTimeOffset agora)
+    public static MensagemEntrada Criar(Guid clinicaId, string wamid, string payloadBruto, DateTimeOffset agora)
     {
+        if (clinicaId == Guid.Empty)
+        {
+            throw new ArgumentException("A mensagem precisa de uma clínica.", nameof(clinicaId));
+        }
+
         ArgumentException.ThrowIfNullOrWhiteSpace(wamid);
         ArgumentException.ThrowIfNullOrWhiteSpace(payloadBruto);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(wamid.Length, TamanhoMaximoWamid, nameof(wamid));
@@ -49,6 +61,7 @@ public sealed class MensagemEntrada
         return new MensagemEntrada
         {
             Id = Guid.CreateVersion7(agoraUtc),
+            ClinicaId = clinicaId,
             Wamid = wamid,
             PayloadBruto = payloadBruto,
             Status = StatusMensagemEntrada.Pendente,

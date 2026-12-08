@@ -1,5 +1,6 @@
 using Atendente.Application.Tenancy;
 using Atendente.Infrastructure.Persistencia;
+using Atendente.Integration.Tests.WhatsApp;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -10,12 +11,16 @@ namespace Atendente.Integration.Tests;
 /// <summary>
 /// A mesma Api do <see cref="ApiFactory"/>, mas com um Postgres de verdade num container
 /// descartável, criado com as migrations do projeto. Precisa do Docker rodando.
+/// Já sai com uma clínica dona do número usado pelos webhooks de teste.
 /// </summary>
 public sealed class ApiComPostgresFactory : ApiFactory, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
 
     protected override string ConnectionStringPostgres => _postgres.GetConnectionString();
+
+    /// <summary>A clínica do número <see cref="WebhookDeTeste.PhoneNumberId"/>.</summary>
+    public Guid ClinicaId { get; private set; }
 
     public async ValueTask InitializeAsync()
     {
@@ -24,6 +29,16 @@ public sealed class ApiComPostgresFactory : ApiFactory, IAsyncLifetime
         await using var escopo = Services.CreateAsyncScope();
         var contexto = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
         await contexto.Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+        ClinicaId = await ClinicasDeTeste.CadastrarAsync(Services, WebhookDeTeste.PhoneNumberId);
+    }
+
+    /// <summary>Escopo com a clínica de teste definida, para ler e gravar dados dela.</summary>
+    public AsyncServiceScope CriarEscopoDaClinica(Guid? clinicaId = null)
+    {
+        var escopo = Services.CreateAsyncScope();
+        escopo.ServiceProvider.GetRequiredService<ITenantContext>().Definir(clinicaId ?? ClinicaId);
+        return escopo;
     }
 
     /// <summary>

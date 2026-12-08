@@ -6,9 +6,12 @@ using Atendente.Domain.Mensageria;
 namespace Atendente.Infrastructure.WhatsApp.Webhook;
 
 /// <summary>
-/// Mensagem tirada de um webhook: o wamid e o JSON que vai para a fila.
+/// Mensagem tirada de um webhook: o número da clínica que recebeu, o wamid e o JSON que vai para a fila.
 /// </summary>
-public sealed record MensagemDoWebhook(string Wamid, string Payload);
+public sealed record MensagemDoWebhook(string PhoneNumberId, string Wamid, string Payload);
+
+/// <summary>Status de entrega e o número da clínica que enviou a mensagem.</summary>
+public sealed record StatusDoWebhook(string PhoneNumberId, StatusRecebido Status);
 
 /// <summary>
 /// Lê o webhook da Meta: entry[] → changes[] → value → messages[] ou statuses[].
@@ -24,19 +27,20 @@ public static class NotificacaoWebhook
     /// Para cada mensagem, devolve o "value" original com só aquela mensagem dentro.
     /// Assim o worker recebe junto o metadata (phone_number_id) e o contato de quem mandou.
     /// Webhooks de status de entrega trazem value.statuses, não messages, e ficam de fora.
+    /// Sem metadata.phone_number_id não há como saber a clínica, e a mensagem também fica de fora.
     /// </summary>
     public static IReadOnlyList<MensagemDoWebhook> ExtrairMensagens(JsonNode? notificacao)
     {
         var mensagens = new List<MensagemDoWebhook>();
 
-        foreach (var value in Values(notificacao))
+        foreach (var (phoneNumberId, value) in Values(notificacao))
         {
             foreach (var mensagem in Itens(value[CampoMensagens]))
             {
                 var wamid = LerTexto(mensagem?["id"]);
                 if (!string.IsNullOrWhiteSpace(wamid))
                 {
-                    mensagens.Add(new MensagemDoWebhook(wamid, RecortarValue(value, mensagem!)));
+                    mensagens.Add(new MensagemDoWebhook(phoneNumberId, wamid, RecortarValue(value, mensagem!)));
                 }
             }
         }
@@ -48,11 +52,11 @@ public static class NotificacaoWebhook
     /// Status de entrega das mensagens que enviamos: sent, delivered, read e failed.
     /// Outros valores que a Meta venha a mandar são ignorados.
     /// </summary>
-    public static IReadOnlyList<StatusRecebido> ExtrairStatus(JsonNode? notificacao)
+    public static IReadOnlyList<StatusDoWebhook> ExtrairStatus(JsonNode? notificacao)
     {
-        var lista = new List<StatusRecebido>();
+        var lista = new List<StatusDoWebhook>();
 
-        foreach (var value in Values(notificacao))
+        foreach (var (phoneNumberId, value) in Values(notificacao))
         {
             foreach (var item in Itens(value[CampoStatus]))
             {
@@ -69,7 +73,7 @@ public static class NotificacaoWebhook
                 if (!string.IsNullOrWhiteSpace(wamid) && status is not null)
                 {
                     var erro = status == StatusEntrega.Falhou ? DescreverErro(item?["errors"]) : null;
-                    lista.Add(new StatusRecebido(wamid, status.Value, erro));
+                    lista.Add(new StatusDoWebhook(phoneNumberId, new StatusRecebido(wamid, status.Value, erro)));
                 }
             }
         }
@@ -78,11 +82,15 @@ public static class NotificacaoWebhook
     }
 
     // Só as changes do campo "messages": é nele que a Meta manda mensagens e status.
-    private static IEnumerable<JsonObject> Values(JsonNode? notificacao) =>
+    // Junto vai o phone_number_id do metadata, que diz de qual clínica é o número.
+    private static IEnumerable<(string PhoneNumberId, JsonObject Value)> Values(JsonNode? notificacao) =>
         from entry in Itens(notificacao?["entry"])
         from change in Itens(entry?["changes"])
         where LerTexto(change?["field"]) == CampoMensagens && change?["value"] is JsonObject
-        select (JsonObject)change!["value"]!;
+        let value = (JsonObject)change!["value"]!
+        let phoneNumberId = LerTexto(value["metadata"]?["phone_number_id"])
+        where !string.IsNullOrWhiteSpace(phoneNumberId)
+        select (phoneNumberId!, value);
 
     // Junta código, título e detalhe do primeiro erro que a Meta informou.
     private static string? DescreverErro(JsonNode? erros)

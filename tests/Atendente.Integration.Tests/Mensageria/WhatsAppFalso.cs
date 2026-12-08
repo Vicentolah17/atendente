@@ -9,11 +9,12 @@ internal sealed class WhatsAppFalso : IWhatsAppGateway
 {
     private int _enviadas;
 
-    public List<(string Destinatario, string Texto, string Wamid)> Enviadas { get; } = [];
+    public List<(string PhoneNumberId, string Destinatario, string Texto, string Wamid)> Enviadas { get; } = [];
 
     public Exception? FalharCom { get; set; }
 
-    public Task<string> EnviarTextoAsync(string destinatario, string texto, CancellationToken cancellationToken)
+    public Task<string> EnviarTextoAsync(
+        string phoneNumberId, string destinatario, string texto, CancellationToken cancellationToken)
     {
         if (FalharCom is not null)
         {
@@ -21,7 +22,7 @@ internal sealed class WhatsAppFalso : IWhatsAppGateway
         }
 
         var wamid = $"wamid.resposta-{Guid.NewGuid():N}-{Interlocked.Increment(ref _enviadas)}";
-        Enviadas.Add((destinatario, texto, wamid));
+        Enviadas.Add((phoneNumberId, destinatario, texto, wamid));
         return Task.FromResult(wamid);
     }
 }

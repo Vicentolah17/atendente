@@ -17,9 +17,9 @@ public class ProcessarMensagemRecebidaTests(ApiComPostgresFactory postgres)
     [Fact]
     public async Task ExecutarAsync_MensagemDeTexto_DevolveOMesmoTextoParaQuemMandou()
     {
-        var servicos = await CriarServicos();
+        var fila = await CriarFila();
 
-        await Executar(servicos, Texto("Quero marcar uma consulta"));
+        await Executar(fila, Texto("Quero marcar uma consulta"));
 
         var enviada = Assert.Single(_whatsApp.Enviadas);
         Assert.Equal("5563900000001", enviada.Destinatario);
@@ -27,13 +27,33 @@ public class ProcessarMensagemRecebidaTests(ApiComPostgresFactory postgres)
     }
 
     [Fact]
+    public async Task ExecutarAsync_MensagemDeTexto_RespondePeloNumeroDaClinicaQueRecebeu()
+    {
+        var fila = await CriarFila();
+
+        await Executar(fila, Texto("Oi"));
+
+        Assert.Equal(WhatsApp.WebhookDeTeste.PhoneNumberId, Assert.Single(_whatsApp.Enviadas).PhoneNumberId);
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_MensagemDeTexto_RegistraAMensagemNaClinicaDoEscopo()
+    {
+        var fila = await CriarFila();
+
+        await Executar(fila, Texto("Oi"));
+
+        Assert.Equal(fila.ClinicaId, Assert.Single(await Mensagens(fila)).ClinicaId);
+    }
+
+    [Fact]
     public async Task ExecutarAsync_MensagemDeTexto_RegistraAMensagemEnviadaComoAceita()
     {
-        var servicos = await CriarServicos();
+        var fila = await CriarFila();
 
-        await Executar(servicos, Texto("Oi"));
+        await Executar(fila, Texto("Oi"));
 
-        var registrada = Assert.Single(await Mensagens(servicos));
+        var registrada = Assert.Single(await Mensagens(fila));
         Assert.Equal(_whatsApp.Enviadas.Single().Wamid, registrada.Wamid);
         Assert.Equal(DirecaoMensagem.Saida, registrada.Direcao);
         Assert.Equal("Oi", registrada.Conteudo);
@@ -47,26 +67,26 @@ public class ProcessarMensagemRecebidaTests(ApiComPostgresFactory postgres)
     [InlineData("sticker")]
     public async Task ExecutarAsync_MensagemSemTexto_NaoEnviaNemRegistra(string tipo)
     {
-        var servicos = await CriarServicos();
+        var fila = await CriarFila();
 
-        await Executar(servicos, new MensagemRecebida("wamid.ficticio-0001", "123456789012345", "5563900000001", tipo, Texto: null));
+        await Executar(fila, new MensagemRecebida("wamid.ficticio-0001", "123456789012345", "5563900000001", tipo, Texto: null));
 
         Assert.Empty(_whatsApp.Enviadas);
-        Assert.Empty(await Mensagens(servicos));
+        Assert.Empty(await Mensagens(fila));
     }
 
     [Fact]
     public async Task ExecutarAsync_EnvioFalha_DeixaAExcecaoSubirSemRegistrar()
     {
-        var servicos = await CriarServicos();
+        var fila = await CriarFila();
         _whatsApp.FalharCom = new FalhaNoEnvioException("A Cloud API não respondeu dentro do tempo limite.");
 
-        await Assert.ThrowsAsync<FalhaNoEnvioException>(() => Executar(servicos, Texto("Oi")));
+        await Assert.ThrowsAsync<FalhaNoEnvioException>(() => Executar(fila, Texto("Oi")));
 
-        Assert.Empty(await Mensagens(servicos));
+        Assert.Empty(await Mensagens(fila));
     }
 
-    private async Task<ServiceProvider> CriarServicos()
+    private async Task<FilaDeTeste> CriarFila()
     {
         var fila = await FilaDeTeste.CriarAsync(postgres, configurar: services =>
         {
@@ -74,19 +94,19 @@ public class ProcessarMensagemRecebidaTests(ApiComPostgresFactory postgres)
             services.AddSingleton<IWhatsAppGateway>(_whatsApp);
         });
 
-        return fila.Servicos;
+        return fila;
     }
 
-    private static async Task Executar(ServiceProvider servicos, MensagemRecebida mensagem)
+    private static async Task Executar(FilaDeTeste fila, MensagemRecebida mensagem)
     {
-        await using var escopo = servicos.CreateAsyncScope();
+        await using var escopo = fila.CriarEscopoDaClinica();
         await escopo.ServiceProvider.GetRequiredService<IProcessarMensagemRecebida>()
             .ExecutarAsync(mensagem, TestContext.Current.CancellationToken);
     }
 
-    private static async Task<List<Mensagem>> Mensagens(ServiceProvider servicos)
+    private static async Task<List<Mensagem>> Mensagens(FilaDeTeste fila)
     {
-        await using var escopo = servicos.CreateAsyncScope();
+        await using var escopo = fila.CriarEscopoDaClinica();
         return await escopo.ServiceProvider.GetRequiredService<IAppDbContext>().Mensagens
             .ToListAsync(TestContext.Current.CancellationToken);
     }

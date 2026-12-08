@@ -98,11 +98,11 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
    ```bash
    dotnet user-secrets set "WhatsApp:VerifyToken" "any-random-string" --project src/Atendente.Api
    dotnet user-secrets set "WhatsApp:AppSecret" "YOUR_META_APP_SECRET" --project src/Atendente.Api
-   dotnet user-secrets set "WhatsApp:AccessToken" "YOUR_META_ACCESS_TOKEN" --project src/Atendente.Api
-   dotnet user-secrets set "WhatsApp:PhoneNumberId" "123456789012345" --project src/Atendente.Api
    ```
 
-   `WhatsApp:GraphApiVersion` comes from `appsettings.json`. In production, use environment variables with a double underscore, such as `WhatsApp__AccessToken`.
+   `WhatsApp:GraphApiVersion` comes from `appsettings.json`. In production, use environment variables with a double underscore, such as `WhatsApp__AppSecret`.
+
+   Each clinic's phone number id and access token are not settings: they are stored in the database, with the token encrypted by [ASP.NET Core Data Protection](https://learn.microsoft.com/aspnet/core/security/data-protection/introduction). In development the encryption keys stay in your user profile. In production, set `DataProtection__DiretorioDasChaves` to a folder that survives deploys: losing the keys means every clinic token has to be registered again.
 
 4. Create the tables. The `dotnet-ef` version is pinned in `dotnet-tools.json`:
 

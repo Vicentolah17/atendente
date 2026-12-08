@@ -11,7 +11,8 @@ public interface IWhatsAppGateway
     /// <summary>
     /// Envia uma mensagem de texto e devolve o wamid que a Meta deu a ela.
     /// </summary>
+    /// <param name="phoneNumberId">Número da clínica que envia, o mesmo que recebeu a mensagem do paciente.</param>
     /// <param name="destinatario">Número do paciente como veio no webhook, no campo "from".</param>
-    /// <exception cref="FalhaNoEnvioException">A Meta recusou a mensagem ou não respondeu.</exception>
-    Task<string> EnviarTextoAsync(string destinatario, string texto, CancellationToken cancellationToken);
+    /// <exception cref="FalhaNoEnvioException">A Meta recusou a mensagem, não respondeu, ou o número não é da clínica atual.</exception>
+    Task<string> EnviarTextoAsync(string phoneNumberId, string destinatario, string texto, CancellationToken cancellationToken);
 }

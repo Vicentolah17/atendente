@@ -16,16 +16,12 @@ public class WhatsAppOptionsTests
 
         Assert.Equal("verify-token-ficticio", opcoes.VerifyToken);
         Assert.Equal("app-secret-ficticio", opcoes.AppSecret);
-        Assert.Equal("access-token-ficticio", opcoes.AccessToken);
-        Assert.Equal("123456789012345", opcoes.PhoneNumberId);
         Assert.Equal("v26.0", opcoes.GraphApiVersion);
     }
 
     [Theory]
     [InlineData(nameof(WhatsAppOptions.VerifyToken))]
     [InlineData(nameof(WhatsAppOptions.AppSecret))]
-    [InlineData(nameof(WhatsAppOptions.AccessToken))]
-    [InlineData(nameof(WhatsAppOptions.PhoneNumberId))]
     [InlineData(nameof(WhatsAppOptions.GraphApiVersion))]
     public void AddInfrastructure_CampoObrigatorioAusente_LancaOptionsValidationException(string campo)
     {
@@ -45,17 +41,6 @@ public class WhatsAppOptionsTests
     {
         var configuracao = ConfiguracaoValida();
         configuracao[$"{WhatsAppOptions.Secao}:{nameof(WhatsAppOptions.GraphApiVersion)}"] = versao;
-
-        Assert.Throws<OptionsValidationException>(() => CarregarOpcoes(configuracao));
-    }
-
-    [Theory]
-    [InlineData("+5563999999999")]
-    [InlineData("abc123")]
-    public void AddInfrastructure_PhoneNumberIdComCaracteresNaoNumericos_LancaOptionsValidationException(string phoneNumberId)
-    {
-        var configuracao = ConfiguracaoValida();
-        configuracao[$"{WhatsAppOptions.Secao}:{nameof(WhatsAppOptions.PhoneNumberId)}"] = phoneNumberId;
 
         Assert.Throws<OptionsValidationException>(() => CarregarOpcoes(configuracao));
     }
@@ -88,8 +73,6 @@ public class WhatsAppOptionsTests
     {
         [$"{WhatsAppOptions.Secao}:{nameof(WhatsAppOptions.VerifyToken)}"] = "verify-token-ficticio",
         [$"{WhatsAppOptions.Secao}:{nameof(WhatsAppOptions.AppSecret)}"] = "app-secret-ficticio",
-        [$"{WhatsAppOptions.Secao}:{nameof(WhatsAppOptions.AccessToken)}"] = "access-token-ficticio",
-        [$"{WhatsAppOptions.Secao}:{nameof(WhatsAppOptions.PhoneNumberId)}"] = "123456789012345",
         [$"{WhatsAppOptions.Secao}:{nameof(WhatsAppOptions.GraphApiVersion)}"] = "v26.0",
     };
 }

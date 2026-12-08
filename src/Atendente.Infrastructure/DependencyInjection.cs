@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using Atendente.Application.Persistencia;
 using Atendente.Application.WhatsApp;
 using Atendente.Infrastructure.Mensageria;
@@ -6,6 +5,8 @@ using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.Persistencia.Tenancy;
 using Atendente.Infrastructure.WhatsApp;
 using Atendente.Infrastructure.WhatsApp.CloudApi;
+using Atendente.Infrastructure.WhatsApp.Webhook;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,9 @@ namespace Atendente.Infrastructure;
 
 public static class DependencyInjection
 {
+    /// <summary>Pasta onde o Data Protection guarda as chaves. Vazio: o padrão do sistema operacional.</summary>
+    public const string ChaveDiretorioDasChaves = "DataProtection:DiretorioDasChaves";
+
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -42,17 +46,36 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<WhatsAppOptions>, WhatsAppOptionsValidator>();
         services.AddSingleton<AssinaturaWebhook>();
+        services.AddScoped<ResolvedorDeClinica>();
+        services.AddScoped<ReceptorDoWebhook>();
+
+        AdicionarDataProtection(services, configuration);
+        services.AddSingleton<ProtetorDeToken>();
+        services.AddScoped<ICredenciaisWhatsApp, CredenciaisDaClinica>();
 
         // Sem retentativa automática aqui: repetir um POST poderia mandar a mesma mensagem duas vezes
         // ao paciente. Quem decide tentar de novo é o worker, com espera crescente.
-        services.AddHttpClient<IWhatsAppGateway, WhatsAppCloudApiClient>((provider, client) =>
+        // O token não fica no HttpClient: cada envio usa o token da clínica dona do número.
+        services.AddHttpClient<IWhatsAppGateway, WhatsAppCloudApiClient>(client =>
         {
-            var whatsApp = provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value;
             client.BaseAddress = new Uri(WhatsAppCloudApiClient.EnderecoBase);
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", whatsApp.AccessToken);
             client.Timeout = TimeSpan.FromSeconds(30);
         });
 
         return services;
+    }
+
+    // As chaves que abrem os tokens das clínicas. Sem pasta configurada, o Data Protection usa a pasta
+    // do usuário (bom para desenvolvimento). Em produção a pasta precisa sobreviver a novos deploys:
+    // perder as chaves é perder os tokens, e cada clínica teria de cadastrar o seu de novo.
+    private static void AdicionarDataProtection(IServiceCollection services, IConfiguration configuration)
+    {
+        var dataProtection = services.AddDataProtection().SetApplicationName("Atendente");
+
+        var diretorio = configuration[ChaveDiretorioDasChaves];
+        if (!string.IsNullOrWhiteSpace(diretorio))
+        {
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(diretorio));
+        }
     }
 }

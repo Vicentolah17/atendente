@@ -1,3 +1,4 @@
+using Atendente.Domain.Clinicas;
 using Atendente.Domain.Mensageria;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -12,6 +13,8 @@ internal sealed class MensagemEntradaConfiguration : IEntityTypeConfiguration<Me
 
         builder.HasKey(m => m.Id);
         builder.Property(m => m.Id).ValueGeneratedNever();
+
+        builder.HasOne<Clinica>().WithMany().HasForeignKey(m => m.ClinicaId).OnDelete(DeleteBehavior.Restrict);
 
         builder.Property(m => m.Wamid).HasMaxLength(MensagemEntrada.TamanhoMaximoWamid);
 

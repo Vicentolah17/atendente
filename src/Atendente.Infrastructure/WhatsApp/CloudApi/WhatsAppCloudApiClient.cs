@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Atendente.Application.WhatsApp;
@@ -8,11 +9,13 @@ namespace Atendente.Infrastructure.WhatsApp.CloudApi;
 
 /// <summary>
 /// Envia mensagens pela WhatsApp Cloud API: POST {versão}/{phone-number-id}/messages.
-/// O HttpClient chega configurado pela injeção de dependência, com endereço base e token.
+/// Cada clínica tem o próprio número e o próprio token, então o token vai em cada requisição,
+/// e não fixo no HttpClient.
 /// </summary>
 public sealed class WhatsAppCloudApiClient(
     HttpClient http,
     IOptions<WhatsAppOptions> opcoes,
+    ICredenciaisWhatsApp credenciais,
     ILogger<WhatsAppCloudApiClient> logger) : IWhatsAppGateway
 {
     public const string EnderecoBase = "https://graph.facebook.com/";
@@ -22,19 +25,27 @@ public sealed class WhatsAppCloudApiClient(
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
     };
 
-    public async Task<string> EnviarTextoAsync(string destinatario, string texto, CancellationToken cancellationToken)
+    public async Task<string> EnviarTextoAsync(
+        string phoneNumberId, string destinatario, string texto, CancellationToken cancellationToken)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(phoneNumberId);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinatario);
         ArgumentException.ThrowIfNullOrWhiteSpace(texto);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(texto.Length, IWhatsAppGateway.TamanhoMaximoTexto, nameof(texto));
 
-        var requisicao = new RequisicaoTexto(To: destinatario, Text: new Texto(texto));
-        var caminho = $"{opcoes.Value.GraphApiVersion}/{opcoes.Value.PhoneNumberId}/messages";
+        var credencial = await credenciais.ObterAsync(phoneNumberId, cancellationToken);
+
+        using var requisicao = new HttpRequestMessage(
+            HttpMethod.Post, $"{opcoes.Value.GraphApiVersion}/{credencial.PhoneNumberId}/messages")
+        {
+            Content = JsonContent.Create(new RequisicaoTexto(To: destinatario, Text: new Texto(texto)), options: Json),
+        };
+        requisicao.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credencial.AccessToken);
 
         HttpResponseMessage resposta;
         try
         {
-            resposta = await http.PostAsJsonAsync(caminho, requisicao, Json, cancellationToken);
+            resposta = await http.SendAsync(requisicao, cancellationToken);
         }
         catch (HttpRequestException ex)
         {

@@ -1,5 +1,6 @@
 using Atendente.Application.Persistencia;
 using Atendente.Application.Tenancy;
+using Atendente.Domain.Clinicas;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure.Persistencia.Tenancy;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<MensagemEntrada> MensagensEntrada => Set<MensagemEntrada>();
 
     public DbSet<Mensagem> Mensagens => Set<Mensagem>();
+
+    public DbSet<Clinica> Clinicas => Set<Clinica>();
+
+    /// <summary>Fora do filtro de clínica: é aqui que o phone_number_id do webhook vira uma ClinicaId.</summary>
+    public DbSet<NumeroWhatsApp> NumerosWhatsApp => Set<NumeroWhatsApp>();
 
     public ITenantContext Tenant => tenant;
 

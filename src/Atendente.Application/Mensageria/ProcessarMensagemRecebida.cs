@@ -25,7 +25,9 @@ public sealed class ProcessarMensagemRecebida(
             return;
         }
 
-        var wamidDaResposta = await whatsApp.EnviarTextoAsync(mensagem.Remetente, mensagem.Texto, cancellationToken);
+        // Responde pelo mesmo número da clínica que recebeu a mensagem.
+        var wamidDaResposta = await whatsApp.EnviarTextoAsync(
+            mensagem.PhoneNumberId, mensagem.Remetente, mensagem.Texto, cancellationToken);
 
         // Registrada para os webhooks de status (enviada, entregue, lida) encontrarem a mensagem pelo wamid.
         contexto.Mensagens.Add(Mensagem.CriarTextoEnviado(wamidDaResposta, mensagem.Texto, relogio.GetUtcNow()));

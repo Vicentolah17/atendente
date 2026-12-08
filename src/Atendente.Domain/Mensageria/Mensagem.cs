@@ -1,16 +1,21 @@
+using Atendente.Domain.Clinicas;
+
 namespace Atendente.Domain.Mensageria;
 
 /// <summary>
 /// Uma mensagem da conversa com o paciente. Por enquanto só as enviadas são registradas,
 /// para acompanhar a entrega. A ligação com a conversa e a contagem de tokens chegam nas próximas fases.
 /// </summary>
-public sealed class Mensagem
+public sealed class Mensagem : IPertenceAClinica
 {
     public const int TamanhoMaximoTipo = 30;
 
     public const int TamanhoMaximoErro = 1000;
 
     public Guid Id { get; private set; }
+
+    /// <summary>Preenchida na gravação com a clínica do escopo (veja IPertenceAClinica).</summary>
+    public Guid ClinicaId { get; private set; }
 
     public DirecaoMensagem Direcao { get; private set; }
 

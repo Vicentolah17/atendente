@@ -150,7 +150,7 @@ public class ProcessadorDaFilaTests(ApiComPostgresFactory postgres)
         {
             var payload = $$"""{"metadata":{"phone_number_id":"123"},"messages":[{"id":"{{wamid}}","type":"text"}]}""";
             await escopo.ServiceProvider.GetRequiredService<FilaDeEntrada>()
-                .EnfileirarAsync(MensagemEntrada.Criar(wamid, payload, FilaDeTeste.Inicio), Cancelamento);
+                .EnfileirarAsync(MensagemEntrada.Criar(fila.ClinicaId, wamid, payload, FilaDeTeste.Inicio), Cancelamento);
         }
 
         await Processador(fila).ProcessarProximaAsync(Cancelamento);

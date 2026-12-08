@@ -139,8 +139,37 @@ public class NotificacaoWebhookTests
 
         var status = Assert.Single(NotificacaoWebhook.ExtrairStatus(JsonNode.Parse(webhook)));
 
-        Assert.Equal("wamid.ficticio-0001", status.Wamid);
-        Assert.Equal(esperado, status.Status);
+        Assert.Equal(WebhookDeTeste.PhoneNumberId, status.PhoneNumberId);
+        Assert.Equal("wamid.ficticio-0001", status.Status.Wamid);
+        Assert.Equal(esperado, status.Status.Status);
+    }
+
+    [Fact]
+    public void ExtrairMensagens_MensagemDeTexto_TrazOPhoneNumberIdDoMetadata()
+    {
+        var webhook = WebhookDeTeste.ComMensagensDoNumero("543210987654321", WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001"));
+
+        var mensagem = Assert.Single(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook)));
+
+        Assert.Equal("543210987654321", mensagem.PhoneNumberId);
+    }
+
+    [Fact]
+    public void ExtrairMensagens_SemPhoneNumberId_IgnoraAMensagem()
+    {
+        var webhook = JsonNode.Parse(WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001")))!;
+        webhook["entry"]![0]!["changes"]![0]!["value"]!.AsObject().Remove("metadata");
+
+        Assert.Empty(NotificacaoWebhook.ExtrairMensagens(webhook));
+    }
+
+    [Fact]
+    public void ExtrairStatus_SemPhoneNumberId_IgnoraOStatus()
+    {
+        var webhook = JsonNode.Parse(WebhookDeTeste.ComStatusDeEntrega("wamid.ficticio-0001"))!;
+        webhook["entry"]![0]!["changes"]![0]!["value"]!.AsObject().Remove("metadata");
+
+        Assert.Empty(NotificacaoWebhook.ExtrairStatus(webhook));
     }
 
     [Fact]
@@ -156,7 +185,7 @@ public class NotificacaoWebhookTests
     {
         var webhook = WebhookDeTeste.ComStatusDeEntrega("wamid.ficticio-0001", "failed");
 
-        Assert.Null(Assert.Single(NotificacaoWebhook.ExtrairStatus(JsonNode.Parse(webhook))).Erro);
+        Assert.Null(Assert.Single(NotificacaoWebhook.ExtrairStatus(JsonNode.Parse(webhook))).Status.Erro);
     }
 
     [Fact]

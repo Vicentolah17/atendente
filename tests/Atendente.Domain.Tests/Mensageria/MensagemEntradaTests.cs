@@ -9,11 +9,14 @@ public class MensagemEntradaTests
 
     private static readonly DateTimeOffset Agora = new(2026, 12, 8, 14, 30, 0, TimeSpan.Zero);
 
+    private static readonly Guid ClinicaId = Guid.CreateVersion7(Agora);
+
     [Fact]
     public void Criar_DadosValidos_ComecaPendenteSemTentativas()
     {
-        var mensagem = MensagemEntrada.Criar(Wamid, Payload, Agora);
+        var mensagem = MensagemEntrada.Criar(ClinicaId, Wamid, Payload, Agora);
 
+        Assert.Equal(ClinicaId, mensagem.ClinicaId);
         Assert.Equal(Wamid, mensagem.Wamid);
         Assert.Equal(Payload, mensagem.PayloadBruto);
         Assert.Equal(StatusMensagemEntrada.Pendente, mensagem.Status);
@@ -23,7 +26,7 @@ public class MensagemEntradaTests
     [Fact]
     public void Criar_DadosValidos_FicaDisponivelParaProcessarNaHora()
     {
-        var mensagem = MensagemEntrada.Criar(Wamid, Payload, Agora);
+        var mensagem = MensagemEntrada.Criar(ClinicaId, Wamid, Payload, Agora);
 
         Assert.Equal(Agora, mensagem.ProximoProcessamentoEm);
         Assert.Equal(Agora, mensagem.CriadaEm);
@@ -35,7 +38,7 @@ public class MensagemEntradaTests
     {
         var agoraEmPalmas = new DateTimeOffset(2026, 12, 8, 11, 30, 0, TimeSpan.FromHours(-3));
 
-        var mensagem = MensagemEntrada.Criar(Wamid, Payload, agoraEmPalmas);
+        var mensagem = MensagemEntrada.Criar(ClinicaId, Wamid, Payload, agoraEmPalmas);
 
         Assert.Equal(TimeSpan.Zero, mensagem.CriadaEm.Offset);
         Assert.Equal(Agora, mensagem.CriadaEm);
@@ -44,11 +47,19 @@ public class MensagemEntradaTests
     [Fact]
     public void Criar_DuasMensagens_GeraIdsDiferentesEmOrdemDeCriacao()
     {
-        var primeira = MensagemEntrada.Criar("wamid.ficticio-0001", Payload, Agora);
-        var segunda = MensagemEntrada.Criar("wamid.ficticio-0002", Payload, Agora.AddSeconds(1));
+        var primeira = MensagemEntrada.Criar(ClinicaId, "wamid.ficticio-0001", Payload, Agora);
+        var segunda = MensagemEntrada.Criar(ClinicaId, "wamid.ficticio-0002", Payload, Agora.AddSeconds(1));
 
         Assert.NotEqual(primeira.Id, segunda.Id);
         Assert.True(primeira.Id.CompareTo(segunda.Id) < 0);
+    }
+
+    [Fact]
+    public void Criar_ClinicaVazia_LancaArgumentException()
+    {
+        var excecao = Assert.Throws<ArgumentException>(() => MensagemEntrada.Criar(Guid.Empty, Wamid, Payload, Agora));
+
+        Assert.Equal("clinicaId", excecao.ParamName);
     }
 
     [Theory]
@@ -56,7 +67,7 @@ public class MensagemEntradaTests
     [InlineData("   ")]
     public void Criar_WamidVazio_LancaArgumentException(string wamid)
     {
-        Assert.ThrowsAny<ArgumentException>(() => MensagemEntrada.Criar(wamid, Payload, Agora));
+        Assert.ThrowsAny<ArgumentException>(() => MensagemEntrada.Criar(ClinicaId, wamid, Payload, Agora));
     }
 
     [Fact]
@@ -64,7 +75,7 @@ public class MensagemEntradaTests
     {
         var wamid = new string('a', MensagemEntrada.TamanhoMaximoWamid + 1);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => MensagemEntrada.Criar(wamid, Payload, Agora));
+        Assert.Throws<ArgumentOutOfRangeException>(() => MensagemEntrada.Criar(ClinicaId, wamid, Payload, Agora));
     }
 
     [Theory]
@@ -72,6 +83,6 @@ public class MensagemEntradaTests
     [InlineData("   ")]
     public void Criar_PayloadVazio_LancaArgumentException(string payload)
     {
-        Assert.ThrowsAny<ArgumentException>(() => MensagemEntrada.Criar(Wamid, payload, Agora));
+        Assert.ThrowsAny<ArgumentException>(() => MensagemEntrada.Criar(ClinicaId, Wamid, payload, Agora));
     }
 }

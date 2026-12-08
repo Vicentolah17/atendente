@@ -3,9 +3,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Atendente.Api.Filters;
-using Atendente.Application.Mensageria;
-using Atendente.Domain.Mensageria;
-using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.WhatsApp;
 using Atendente.Infrastructure.WhatsApp.Webhook;
 using Microsoft.AspNetCore.Mvc;
@@ -17,9 +14,7 @@ namespace Atendente.Api.Controllers;
 [Route("webhooks/whatsapp")]
 public sealed class WhatsAppWebhookController(
     IOptions<WhatsAppOptions> opcoes,
-    FilaDeEntrada fila,
-    IAtualizarStatusMensagem atualizarStatus,
-    TimeProvider relogio,
+    ReceptorDoWebhook receptor,
     ILogger<WhatsAppWebhookController> logger) : ControllerBase
 {
     private const string ModoInscricao = "subscribe";
@@ -46,8 +41,8 @@ public sealed class WhatsAppWebhookController(
 
     /// <summary>
     /// Recebe as notificações da Meta. Só chega aqui o que passou pela validação da assinatura.
-    /// Grava cada mensagem na fila e responde na hora: quem responde o paciente é o worker.
-    /// Status de entrega (enviada, entregue, lida, falhou) são gravados direto, por serem só uma atualização.
+    /// O receptor descobre a clínica pelo número, grava cada mensagem na fila e os status de entrega,
+    /// e a resposta sai na hora: quem responde o paciente é o worker.
     /// </summary>
     [HttpPost]
     [ServiceFilter<ValidarAssinaturaWhatsAppFilter>]
@@ -65,35 +60,7 @@ public sealed class WhatsAppWebhookController(
             return BadRequest();
         }
 
-        var mensagens = NotificacaoWebhook.ExtrairMensagens(notificacao);
-        var agora = relogio.GetUtcNow();
-        var novas = 0;
-
-        foreach (var mensagem in mensagens)
-        {
-            var entrada = MensagemEntrada.Criar(mensagem.Wamid, mensagem.Payload, agora);
-
-            if (await fila.EnfileirarAsync(entrada, cancellationToken))
-            {
-                novas++;
-            }
-            else
-            {
-                logger.LogInformation("Mensagem {Wamid} já estava na fila: reenvio da Meta ignorado", mensagem.Wamid);
-            }
-        }
-
-        if (mensagens.Count > 0)
-        {
-            logger.LogInformation(
-                "Webhook do WhatsApp recebido: {Mensagens} mensagens, {Novas} novas na fila", mensagens.Count, novas);
-        }
-
-        foreach (var status in NotificacaoWebhook.ExtrairStatus(notificacao))
-        {
-            await atualizarStatus.ExecutarAsync(status, cancellationToken);
-        }
-
+        await receptor.ReceberAsync(notificacao, cancellationToken);
         return Ok();
     }
 

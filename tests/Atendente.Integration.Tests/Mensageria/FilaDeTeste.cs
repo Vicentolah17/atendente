@@ -2,11 +2,13 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Atendente.Application;
 using Atendente.Application.Mensageria;
+using Atendente.Application.Tenancy;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.WhatsApp.Webhook;
 using Atendente.Integration.Tests.WhatsApp;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,14 +17,16 @@ namespace Atendente.Integration.Tests.Mensageria;
 /// <summary>
 /// Monta a Infrastructure apontando para um banco só do teste, com relógio e caso de uso falsos.
 /// O parâmetro configurar permite trocar peças, como usar o caso de uso de verdade.
+/// O banco já sai com uma clínica dona do número <see cref="WebhookDeTeste.PhoneNumberId"/>.
 /// </summary>
 internal sealed class FilaDeTeste
 {
     public static readonly DateTimeOffset Inicio = new(2026, 12, 8, 14, 30, 0, TimeSpan.Zero);
 
-    private FilaDeTeste(ServiceProvider servicos, RelogioDeTeste relogio, CasoDeUsoFalso casoDeUso)
+    private FilaDeTeste(ServiceProvider servicos, RelogioDeTeste relogio, CasoDeUsoFalso casoDeUso, Guid clinicaId)
     {
         Servicos = servicos;
+        ClinicaId = clinicaId;
         Relogio = relogio;
         CasoDeUso = casoDeUso;
     }
@@ -32,6 +36,8 @@ internal sealed class FilaDeTeste
     public RelogioDeTeste Relogio { get; }
 
     public CasoDeUsoFalso CasoDeUso { get; }
+
+    public Guid ClinicaId { get; }
 
     public static async Task<FilaDeTeste> CriarAsync(
         ApiComPostgresFactory postgres,
@@ -45,8 +51,6 @@ internal sealed class FilaDeTeste
         {
             ["WhatsApp:VerifyToken"] = "verify-token-ficticio",
             ["WhatsApp:AppSecret"] = "app-secret-ficticio",
-            ["WhatsApp:AccessToken"] = "access-token-ficticio",
-            ["WhatsApp:PhoneNumberId"] = WebhookDeTeste.PhoneNumberId,
             ["WhatsApp:GraphApiVersion"] = "v26.0",
         };
         foreach (var (chave, valor) in configuracaoExtra ?? [])
@@ -64,9 +68,21 @@ internal sealed class FilaDeTeste
         services.AddInfrastructure(
             new ConfigurationBuilder().AddInMemoryCollection(configuracao).Build(),
             connectionString);
+        services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
         configurar?.Invoke(services);
 
-        return new FilaDeTeste(services.BuildServiceProvider(), relogio, casoDeUso);
+        var provider = services.BuildServiceProvider();
+        var clinicaId = await ClinicasDeTeste.CadastrarAsync(provider, WebhookDeTeste.PhoneNumberId);
+
+        return new FilaDeTeste(provider, relogio, casoDeUso, clinicaId);
+    }
+
+    /// <summary>Escopo com a clínica de teste definida, para ler e gravar dados dela.</summary>
+    public AsyncServiceScope CriarEscopoDaClinica()
+    {
+        var escopo = Servicos.CreateAsyncScope();
+        escopo.ServiceProvider.GetRequiredService<ITenantContext>().Definir(ClinicaId);
+        return escopo;
     }
 
     /// <summary>Grava uma mensagem de texto como o webhook gravaria, com o payload no formato real.</summary>
@@ -78,7 +94,7 @@ internal sealed class FilaDeTeste
 
         await using var escopo = Servicos.CreateAsyncScope();
         var fila = escopo.ServiceProvider.GetRequiredService<FilaDeEntrada>();
-        await fila.EnfileirarAsync(MensagemEntrada.Criar(wamid, payload, quando ?? Relogio.GetUtcNow()), TestContext.Current.CancellationToken);
+        await fila.EnfileirarAsync(MensagemEntrada.Criar(ClinicaId, wamid, payload, quando ?? Relogio.GetUtcNow()), TestContext.Current.CancellationToken);
 
         return wamid;
     }

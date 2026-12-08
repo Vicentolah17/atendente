@@ -21,9 +21,9 @@ public sealed class FilaDeEntrada(AppDbContext contexto)
         var linhasInseridas = await contexto.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO mensagens_entrada
-                (id, wamid, payload_bruto, status, tentativas, proximo_processamento_em, criada_em, atualizada_em)
+                (id, clinica_id, wamid, payload_bruto, status, tentativas, proximo_processamento_em, criada_em, atualizada_em)
             VALUES
-                ({mensagem.Id}, {mensagem.Wamid}, {mensagem.PayloadBruto}::jsonb, {mensagem.Status.ToString()},
+                ({mensagem.Id}, {mensagem.ClinicaId}, {mensagem.Wamid}, {mensagem.PayloadBruto}::jsonb, {mensagem.Status.ToString()},
                  {mensagem.Tentativas}, {mensagem.ProximoProcessamentoEm}, {mensagem.CriadaEm}, {mensagem.AtualizadaEm})
             ON CONFLICT (wamid) DO NOTHING
             """,

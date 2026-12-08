@@ -1,11 +1,13 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Atendente.Application;
+using Atendente.Application.Persistencia;
 using Atendente.Application.WhatsApp;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.WhatsApp.CloudApi;
 using Atendente.Integration.Tests.WhatsApp;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Atendente.Integration.Tests.Mensageria;
@@ -32,6 +34,25 @@ public class EcoTests(ApiComPostgresFactory postgres)
         Assert.Equal("5563900000001", corpo["to"]!.GetValue<string>());
         Assert.Equal("Vocês atendem sábado?", corpo["text"]!["body"]!.GetValue<string>());
         Assert.Equal(StatusMensagemEntrada.Processada, (await fila.BuscarAsync(wamid)).Status);
+    }
+
+    [Fact]
+    public async Task ProcessarProximaAsync_MensagemDaClinica_EnviaComOTokenDelaEGravaARespostaNela()
+    {
+        var meta = new MetaFalsa(HttpStatusCode.OK, RespostaDeSucesso);
+        var fila = await CriarFilaComEco(meta);
+        await fila.EnfileirarAsync("Oi");
+
+        await fila.Servicos.GetRequiredService<ProcessadorDaFila>().ProcessarProximaAsync(TestContext.Current.CancellationToken);
+
+        // O token saiu do banco, descriptografado, e não da configuração.
+        Assert.Equal($"Bearer {ClinicasDeTeste.Token}", meta.Autorizacao);
+
+        await using var escopo = fila.CriarEscopoDaClinica();
+        var resposta = await escopo.ServiceProvider.GetRequiredService<IAppDbContext>().Mensagens
+            .SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("wamid.eco-0001", resposta.Wamid);
+        Assert.Equal(fila.ClinicaId, resposta.ClinicaId);
     }
 
     [Fact]
