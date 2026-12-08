@@ -1,16 +1,28 @@
+using Atendente.Application.WhatsApp;
 using Microsoft.Extensions.Logging;
 
 namespace Atendente.Application.Mensageria;
 
 /// <summary>
-/// Por enquanto só registra que a mensagem passou pela fila.
-/// A resposta ao paciente entra aqui nos próximos passos: eco, e depois a IA.
+/// Agente eco: devolve ao paciente o mesmo texto que ele mandou.
+/// Serve só para validar o caminho completo (Meta → webhook → fila → worker → Meta).
+/// Na Fase 3, a IA toma o lugar do eco.
 /// </summary>
-public sealed class ProcessarMensagemRecebida(ILogger<ProcessarMensagemRecebida> logger) : IProcessarMensagemRecebida
+public sealed class ProcessarMensagemRecebida(
+    IWhatsAppGateway whatsApp,
+    ILogger<ProcessarMensagemRecebida> logger) : IProcessarMensagemRecebida
 {
-    public Task ExecutarAsync(MensagemRecebida mensagem, CancellationToken cancellationToken)
+    public async Task ExecutarAsync(MensagemRecebida mensagem, CancellationToken cancellationToken)
     {
-        logger.LogInformation("Mensagem {Wamid} do tipo {Tipo} processada", mensagem.Wamid, mensagem.Tipo);
-        return Task.CompletedTask;
+        if (string.IsNullOrWhiteSpace(mensagem.Texto))
+        {
+            // Áudio, imagem, figurinha...: o eco só sabe repetir texto.
+            logger.LogInformation("Mensagem {Wamid} do tipo {Tipo} ignorada pelo eco", mensagem.Wamid, mensagem.Tipo);
+            return;
+        }
+
+        var wamidDaResposta = await whatsApp.EnviarTextoAsync(mensagem.Remetente, mensagem.Texto, cancellationToken);
+
+        logger.LogInformation("Mensagem {Wamid} respondida em eco com {WamidDaResposta}", mensagem.Wamid, wamidDaResposta);
     }
 }

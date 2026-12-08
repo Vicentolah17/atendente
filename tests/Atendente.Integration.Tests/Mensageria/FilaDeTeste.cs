@@ -13,6 +13,7 @@ namespace Atendente.Integration.Tests.Mensageria;
 
 /// <summary>
 /// Monta a Infrastructure apontando para um banco só do teste, com relógio e caso de uso falsos.
+/// O parâmetro configurar permite trocar peças, como usar o caso de uso de verdade.
 /// </summary>
 internal sealed class FilaDeTeste
 {
@@ -34,7 +35,8 @@ internal sealed class FilaDeTeste
     public static async Task<FilaDeTeste> CriarAsync(
         ApiComPostgresFactory postgres,
         TimeProvider? relogioReal = null,
-        Dictionary<string, string?>? configuracaoExtra = null)
+        Dictionary<string, string?>? configuracaoExtra = null,
+        Action<IServiceCollection>? configurar = null)
     {
         var connectionString = await postgres.CriarBancoVazioAsync();
 
@@ -60,6 +62,7 @@ internal sealed class FilaDeTeste
         services.AddInfrastructure(
             new ConfigurationBuilder().AddInMemoryCollection(configuracao).Build(),
             connectionString);
+        configurar?.Invoke(services);
 
         return new FilaDeTeste(services.BuildServiceProvider(), relogio, casoDeUso);
     }
