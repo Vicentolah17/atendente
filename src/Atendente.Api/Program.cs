@@ -37,7 +37,7 @@ try
     builder.Services.AddHealthChecks()
         .AddNpgSql(connectionStringPostgres, name: "postgres", tags: ["db"], timeout: TimeSpan.FromSeconds(3));
 
-    builder.Services.AddInfrastructure(builder.Configuration);
+    builder.Services.AddInfrastructure(builder.Configuration, connectionStringPostgres);
 
     builder.Services.AddControllers();
     builder.Services.AddScoped<ValidarAssinaturaWhatsAppFilter>();

@@ -104,7 +104,14 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
 
    `WhatsApp:GraphApiVersion` comes from `appsettings.json`. In production, use environment variables with a double underscore, such as `WhatsApp__AccessToken`.
 
-4. Run the API and check its health:
+4. Create the tables. The `dotnet-ef` version is pinned in `dotnet-tools.json`:
+
+   ```bash
+   dotnet tool restore
+   dotnet ef database update --project src/Atendente.Infrastructure --startup-project src/Atendente.Api
+   ```
+
+5. Run the API and check its health:
 
    ```bash
    dotnet run --project src/Atendente.Api

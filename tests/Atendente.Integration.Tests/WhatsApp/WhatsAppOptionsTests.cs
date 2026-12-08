@@ -64,17 +64,22 @@ public class WhatsAppOptionsTests
     public async Task StartAsync_ConfiguracaoDoWhatsAppAusente_ImpedeOHostDeIniciar()
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
-        builder.Services.AddInfrastructure(builder.Configuration);
+        builder.Services.AddInfrastructure(builder.Configuration, ConnectionStringFicticia);
         using var host = builder.Build();
 
         await Assert.ThrowsAsync<OptionsValidationException>(
             () => host.StartAsync(TestContext.Current.CancellationToken));
     }
 
+    // Nenhum teste daqui abre conexão: o DbContext só é registrado.
+    private const string ConnectionStringFicticia = "Host=localhost;Database=atendente_testes;Username=teste;Password=teste";
+
     private static WhatsAppOptions CarregarOpcoes(Dictionary<string, string?> configuracao)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(configuracao).Build();
-        using var provider = new ServiceCollection().AddInfrastructure(configuration).BuildServiceProvider();
+        using var provider = new ServiceCollection()
+            .AddInfrastructure(configuration, ConnectionStringFicticia)
+            .BuildServiceProvider();
 
         return provider.GetRequiredService<IOptions<WhatsAppOptions>>().Value;
     }
