@@ -1,0 +1,120 @@
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+using Atendente.Application.Mensageria;
+using Atendente.Domain.Mensageria;
+using Atendente.Infrastructure;
+using Atendente.Infrastructure.Persistencia;
+using Atendente.Infrastructure.WhatsApp.Webhook;
+using Atendente.Integration.Tests.WhatsApp;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Atendente.Integration.Tests.Mensageria;
+
+/// <summary>
+/// Monta a Infrastructure apontando para um banco só do teste, com relógio e caso de uso falsos.
+/// </summary>
+internal sealed class FilaDeTeste
+{
+    public static readonly DateTimeOffset Inicio = new(2026, 12, 8, 14, 30, 0, TimeSpan.Zero);
+
+    private FilaDeTeste(ServiceProvider servicos, RelogioDeTeste relogio, CasoDeUsoFalso casoDeUso)
+    {
+        Servicos = servicos;
+        Relogio = relogio;
+        CasoDeUso = casoDeUso;
+    }
+
+    public ServiceProvider Servicos { get; }
+
+    public RelogioDeTeste Relogio { get; }
+
+    public CasoDeUsoFalso CasoDeUso { get; }
+
+    public static async Task<FilaDeTeste> CriarAsync(
+        ApiComPostgresFactory postgres,
+        TimeProvider? relogioReal = null,
+        Dictionary<string, string?>? configuracaoExtra = null)
+    {
+        var connectionString = await postgres.CriarBancoVazioAsync();
+
+        var configuracao = new Dictionary<string, string?>
+        {
+            ["WhatsApp:VerifyToken"] = "verify-token-ficticio",
+            ["WhatsApp:AppSecret"] = "app-secret-ficticio",
+            ["WhatsApp:AccessToken"] = "access-token-ficticio",
+            ["WhatsApp:PhoneNumberId"] = WebhookDeTeste.PhoneNumberId,
+            ["WhatsApp:GraphApiVersion"] = "v26.0",
+        };
+        foreach (var (chave, valor) in configuracaoExtra ?? [])
+        {
+            configuracao[chave] = valor;
+        }
+
+        var relogio = new RelogioDeTeste(Inicio);
+        var casoDeUso = new CasoDeUsoFalso();
+
+        var services = new ServiceCollection().AddLogging();
+        services.AddSingleton(relogioReal ?? relogio);
+        services.AddSingleton<IProcessarMensagemRecebida>(casoDeUso);
+        services.AddInfrastructure(
+            new ConfigurationBuilder().AddInMemoryCollection(configuracao).Build(),
+            connectionString);
+
+        return new FilaDeTeste(services.BuildServiceProvider(), relogio, casoDeUso);
+    }
+
+    /// <summary>Grava uma mensagem de texto como o webhook gravaria, com o payload no formato real.</summary>
+    public async Task<string> EnfileirarAsync(string texto = "Oi", DateTimeOffset? quando = null)
+    {
+        var wamid = $"wamid.teste-{Guid.NewGuid():N}";
+        var webhook = WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto(wamid, texto));
+        var payload = Assert.Single(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook))).Payload;
+
+        await using var escopo = Servicos.CreateAsyncScope();
+        var fila = escopo.ServiceProvider.GetRequiredService<FilaDeEntrada>();
+        await fila.EnfileirarAsync(MensagemEntrada.Criar(wamid, payload, quando ?? Relogio.GetUtcNow()), TestContext.Current.CancellationToken);
+
+        return wamid;
+    }
+
+    public async Task<MensagemEntrada> BuscarAsync(string wamid)
+    {
+        await using var escopo = Servicos.CreateAsyncScope();
+        var contexto = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        return contexto.MensagensEntrada.Single(m => m.Wamid == wamid);
+    }
+}
+
+internal sealed class RelogioDeTeste(DateTimeOffset inicio) : TimeProvider
+{
+    private DateTimeOffset _agora = inicio;
+
+    public override DateTimeOffset GetUtcNow() => _agora;
+
+    public void Avancar(TimeSpan tempo) => _agora += tempo;
+}
+
+/// <summary>
+/// Faz o papel do caso de uso: guarda o que recebeu e, se mandado, falha.
+/// </summary>
+internal sealed class CasoDeUsoFalso : IProcessarMensagemRecebida
+{
+    public ConcurrentQueue<MensagemRecebida> Recebidas { get; } = new();
+
+    public Exception? FalharCom { get; set; }
+
+    public async Task ExecutarAsync(MensagemRecebida mensagem, CancellationToken cancellationToken)
+    {
+        Recebidas.Enqueue(mensagem);
+
+        // Uma pausa curta deixa o teste de concorrência mais realista: o worker segura a mensagem por um tempo.
+        await Task.Delay(TimeSpan.FromMilliseconds(5), cancellationToken);
+
+        if (FalharCom is not null)
+        {
+            throw FalharCom;
+        }
+    }
+}

@@ -55,6 +55,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("tentativas");
 
+                    b.Property<string>("UltimoErro")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("ultimo_erro");
+
                     b.Property<string>("Wamid")
                         .IsRequired()
                         .HasMaxLength(256)

@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Atendente.Infrastructure.Persistencia;
 
 /// <summary>
-/// Grava mensagens recebidas na tabela mensagens_entrada.
+/// A fila de mensagens recebidas, na tabela mensagens_entrada: o webhook grava, o worker consome.
 /// </summary>
 public sealed class FilaDeEntrada(AppDbContext contexto)
 {
@@ -31,4 +31,48 @@ public sealed class FilaDeEntrada(AppDbContext contexto)
 
         return linhasInseridas == 1;
     }
+
+    /// <summary>
+    /// Reserva a próxima mensagem pronta para processar, ou devolve null se não houver nenhuma.
+    /// </summary>
+    /// <remarks>
+    /// FOR UPDATE trava a linha escolhida até o fim da transação, e SKIP LOCKED faz outro worker
+    /// pular linhas travadas em vez de esperar. Assim, dois workers nunca pegam a mesma mensagem.
+    /// A transação dura só a reserva: o processamento (IA, envio) acontece depois, sem segurar o banco.
+    /// Uma mensagem "Processando" com o tempo limite vencido é de um worker que caiu e pode ser retomada.
+    /// </remarks>
+    public async Task<MensagemEntrada?> ReservarProximaAsync(
+        DateTimeOffset agora,
+        TimeSpan tempoLimite,
+        CancellationToken cancellationToken)
+    {
+        await using var transacao = await contexto.Database.BeginTransactionAsync(cancellationToken);
+
+        var encontradas = await contexto.MensagensEntrada
+            .FromSql(
+                $"""
+                SELECT * FROM mensagens_entrada
+                WHERE status IN ({nameof(StatusMensagemEntrada.Pendente)}, {nameof(StatusMensagemEntrada.Processando)})
+                  AND proximo_processamento_em <= {agora}
+                ORDER BY proximo_processamento_em
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+                """)
+            .ToListAsync(cancellationToken);
+
+        var mensagem = encontradas.SingleOrDefault();
+        if (mensagem is null)
+        {
+            return null;
+        }
+
+        mensagem.IniciarProcessamento(agora, tempoLimite);
+        await contexto.SaveChangesAsync(cancellationToken);
+        await transacao.CommitAsync(cancellationToken);
+
+        return mensagem;
+    }
+
+    /// <summary>Grava a mudança de status de uma mensagem já reservada.</summary>
+    public Task SalvarAsync(CancellationToken cancellationToken) => contexto.SaveChangesAsync(cancellationToken);
 }

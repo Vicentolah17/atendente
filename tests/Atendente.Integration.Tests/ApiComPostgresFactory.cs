@@ -1,6 +1,7 @@
 using Atendente.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace Atendente.Integration.Tests;
@@ -22,6 +23,28 @@ public sealed class ApiComPostgresFactory : ApiFactory, IAsyncLifetime
         await using var escopo = Services.CreateAsyncScope();
         var contexto = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
         await contexto.Database.MigrateAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Cria um banco novo e vazio no mesmo container, já com as migrations, e devolve a connection string.
+    /// Para testes que precisam de uma fila só deles, sem as mensagens gravadas por outros testes.
+    /// </summary>
+    public async Task<string> CriarBancoVazioAsync()
+    {
+        var nome = $"teste_{Guid.NewGuid():N}";
+        await using (var conexao = new NpgsqlConnection(_postgres.GetConnectionString()))
+        {
+            await conexao.OpenAsync(TestContext.Current.CancellationToken);
+            await using var comando = new NpgsqlCommand($"CREATE DATABASE {nome}", conexao);
+            await comando.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
+
+        var connectionString = new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString()) { Database = nome }.ToString();
+        var opcoes = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).UseSnakeCaseNamingConvention().Options;
+        await using var contexto = new AppDbContext(opcoes);
+        await contexto.Database.MigrateAsync(TestContext.Current.CancellationToken);
+
+        return connectionString;
     }
 
     public override async ValueTask DisposeAsync()

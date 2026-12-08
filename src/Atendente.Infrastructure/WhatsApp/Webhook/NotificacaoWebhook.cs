@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Atendente.Application.Mensageria;
 
 namespace Atendente.Infrastructure.WhatsApp.Webhook;
 
@@ -47,6 +48,29 @@ public static class NotificacaoWebhook
 
         return mensagens;
     }
+
+    /// <summary>
+    /// Traduz um item da fila (o "value" com uma mensagem só, gravado pelo webhook) para a Application.
+    /// </summary>
+    /// <exception cref="FormatException">Falta algum campo de que o atendimento precisa.</exception>
+    public static MensagemRecebida LerMensagem(string payload)
+    {
+        var value = JsonNode.Parse(payload);
+        var mensagem = Itens(value?[CampoMensagens]).FirstOrDefault();
+
+        var tipo = Obrigatorio(LerTexto(mensagem?["type"]), "messages[0].type");
+        var texto = tipo == "text" ? LerTexto(mensagem?["text"]?["body"]) : null;
+
+        return new MensagemRecebida(
+            Wamid: Obrigatorio(LerTexto(mensagem?["id"]), "messages[0].id"),
+            PhoneNumberId: Obrigatorio(LerTexto(value?["metadata"]?["phone_number_id"]), "metadata.phone_number_id"),
+            Remetente: Obrigatorio(LerTexto(mensagem?["from"]), "messages[0].from"),
+            Tipo: tipo,
+            Texto: texto);
+    }
+
+    private static string Obrigatorio(string? valor, string campo) =>
+        string.IsNullOrWhiteSpace(valor) ? throw new FormatException($"Payload sem o campo {campo}.") : valor;
 
     // Tolerante a formato inesperado: o que não for lista vira lista vazia.
     private static IEnumerable<JsonNode?> Itens(JsonNode? no) => no as JsonArray ?? [];

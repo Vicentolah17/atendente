@@ -8,6 +8,8 @@ public sealed class MensagemEntrada
 {
     public const int TamanhoMaximoWamid = 256;
 
+    public const int TamanhoMaximoErro = 2000;
+
     public Guid Id { get; private set; }
 
     /// <summary>Id da mensagem na Meta. Único: a Meta reenvia o mesmo webhook se não recebe 200 a tempo.</summary>
@@ -22,6 +24,9 @@ public sealed class MensagemEntrada
 
     /// <summary>A partir de quando o worker pode pegar a mensagem. Avança a cada nova tentativa.</summary>
     public DateTimeOffset ProximoProcessamentoEm { get; private set; }
+
+    /// <summary>Motivo da última falha, para investigar mensagens que não foram respondidas.</summary>
+    public string? UltimoErro { get; private set; }
 
     public DateTimeOffset CriadaEm { get; private set; }
 
@@ -52,5 +57,61 @@ public sealed class MensagemEntrada
             CriadaEm = agoraUtc,
             AtualizadaEm = agoraUtc,
         };
+    }
+
+    /// <summary>
+    /// O worker reservou a mensagem. Enquanto o tempo limite não vence, nenhum outro worker a pega.
+    /// Se o processo cair no meio, o tempo vence e a mensagem volta a ser elegível, contando como tentativa.
+    /// </summary>
+    public void IniciarProcessamento(DateTimeOffset agora, TimeSpan tempoLimite)
+    {
+        if (Status is not (StatusMensagemEntrada.Pendente or StatusMensagemEntrada.Processando))
+        {
+            throw new InvalidOperationException($"Mensagem {Wamid} está {Status} e não pode ser processada de novo.");
+        }
+
+        var agoraUtc = agora.ToUniversalTime();
+        Status = StatusMensagemEntrada.Processando;
+        Tentativas++;
+        ProximoProcessamentoEm = agoraUtc + tempoLimite;
+        AtualizadaEm = agoraUtc;
+    }
+
+    public void ConcluirProcessamento(DateTimeOffset agora)
+    {
+        GarantirProcessando();
+
+        Status = StatusMensagemEntrada.Processada;
+        UltimoErro = null;
+        AtualizadaEm = agora.ToUniversalTime();
+    }
+
+    /// <summary>
+    /// Volta para a fila com espera maior a cada tentativa, ou desiste quando as tentativas acabam.
+    /// </summary>
+    public void RegistrarFalha(DateTimeOffset agora, string erro, PoliticaDeTentativas politica)
+    {
+        GarantirProcessando();
+
+        var agoraUtc = agora.ToUniversalTime();
+        UltimoErro = erro.Length > TamanhoMaximoErro ? erro[..TamanhoMaximoErro] : erro;
+        AtualizadaEm = agoraUtc;
+
+        if (Tentativas >= politica.MaximoDeTentativas)
+        {
+            Status = StatusMensagemEntrada.Falhou;
+            return;
+        }
+
+        Status = StatusMensagemEntrada.Pendente;
+        ProximoProcessamentoEm = agoraUtc + politica.EsperaAposTentativa(Tentativas);
+    }
+
+    private void GarantirProcessando()
+    {
+        if (Status != StatusMensagemEntrada.Processando)
+        {
+            throw new InvalidOperationException($"Mensagem {Wamid} está {Status}, e não em processamento.");
+        }
     }
 }

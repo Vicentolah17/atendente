@@ -86,4 +86,44 @@ public class NotificacaoWebhookTests
     {
         Assert.Empty(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(json)));
     }
+
+    [Fact]
+    public void LerMensagem_ItemDaFilaDeTexto_TraduzParaMensagemRecebida()
+    {
+        var webhook = WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001", "Bom dia"));
+        var payload = Assert.Single(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook))).Payload;
+
+        var mensagem = NotificacaoWebhook.LerMensagem(payload);
+
+        Assert.Equal("wamid.ficticio-0001", mensagem.Wamid);
+        Assert.Equal(WebhookDeTeste.PhoneNumberId, mensagem.PhoneNumberId);
+        Assert.Equal("5563900000001", mensagem.Remetente);
+        Assert.Equal("text", mensagem.Tipo);
+        Assert.Equal("Bom dia", mensagem.Texto);
+    }
+
+    [Fact]
+    public void LerMensagem_MensagemDeAudio_TrazTipoSemTexto()
+    {
+        var webhook = WebhookDeTeste.ComMensagens(
+            """{"from":"5563900000001","id":"wamid.ficticio-0001","timestamp":"1765200000","type":"audio","audio":{"id":"midia-ficticia"}}""");
+        var payload = Assert.Single(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook))).Payload;
+
+        var mensagem = NotificacaoWebhook.LerMensagem(payload);
+
+        Assert.Equal("audio", mensagem.Tipo);
+        Assert.Null(mensagem.Texto);
+    }
+
+    [Theory]
+    [InlineData("""{"metadata":{"phone_number_id":"1"},"messages":[{"id":"w","type":"text"}]}""", "messages[0].from")]
+    [InlineData("""{"metadata":{"phone_number_id":"1"},"messages":[{"from":"5563900000001","type":"text"}]}""", "messages[0].id")]
+    [InlineData("""{"messages":[{"id":"w","from":"5563900000001","type":"text"}]}""", "metadata.phone_number_id")]
+    [InlineData("""{"metadata":{"phone_number_id":"1"},"messages":[]}""", "messages[0].type")]
+    public void LerMensagem_CampoObrigatorioAusente_LancaFormatExceptionComONomeDoCampo(string payload, string campo)
+    {
+        var erro = Assert.Throws<FormatException>(() => NotificacaoWebhook.LerMensagem(payload));
+
+        Assert.Contains(campo, erro.Message);
+    }
 }

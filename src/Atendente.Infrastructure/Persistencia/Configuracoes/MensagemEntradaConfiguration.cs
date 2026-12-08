@@ -24,7 +24,9 @@ internal sealed class MensagemEntradaConfiguration : IEntityTypeConfiguration<Me
         // Texto em vez de número: quem consulta o banco lê "Pendente", não 0.
         builder.Property(m => m.Status).HasConversion<string>().HasMaxLength(20);
 
-        // O worker procura as mensagens pendentes cuja hora de processar já chegou.
+        builder.Property(m => m.UltimoErro).HasMaxLength(MensagemEntrada.TamanhoMaximoErro);
+
+        // O worker procura mensagens pendentes, ou com reserva vencida, cuja hora de processar já chegou.
         builder.HasIndex(m => new { m.Status, m.ProximoProcessamentoEm });
     }
 }

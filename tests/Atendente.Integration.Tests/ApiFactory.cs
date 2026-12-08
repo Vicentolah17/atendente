@@ -1,11 +1,16 @@
+using Atendente.Infrastructure.Mensageria;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Atendente.Integration.Tests;
 
 /// <summary>
 /// Sobe a Api inteira em memória, com configuração fictícia, para testes por HTTP.
 /// O banco aqui é de mentira: serve para testes que não chegam a gravar nada.
+/// O worker da fila fica desligado, para os testes enxergarem as mensagens como o webhook as deixou.
 /// </summary>
 public class ApiFactory : WebApplicationFactory<Program>
 {
@@ -25,6 +30,13 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("WhatsApp:AccessToken", "access-token-de-teste");
         builder.UseSetting("WhatsApp:PhoneNumberId", "123456789012345");
         builder.UseSetting("WhatsApp:GraphApiVersion", "v26.0");
+
+        builder.ConfigureTestServices(services =>
+        {
+            var worker = services.Single(s =>
+                s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(WorkerDaFila));
+            services.Remove(worker);
+        });
     }
 }
 

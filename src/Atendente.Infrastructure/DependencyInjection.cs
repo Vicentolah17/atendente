@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using Atendente.Application.WhatsApp;
+using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.WhatsApp;
 using Atendente.Infrastructure.WhatsApp.CloudApi;
@@ -24,6 +25,13 @@ public static class DependencyInjection
         services.AddScoped<FilaDeEntrada>();
 
         services.TryAddSingleton(TimeProvider.System);
+
+        services.AddOptions<FilaOptions>()
+            .Bind(configuration.GetSection(FilaOptions.Secao))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<FilaOptions>, FilaOptionsValidator>();
+        services.AddSingleton<ProcessadorDaFila>();
+        services.AddHostedService<WorkerDaFila>();
 
         services.AddOptions<WhatsAppOptions>()
             .Bind(configuration.GetSection(WhatsAppOptions.Secao))
