@@ -1,4 +1,6 @@
+using Atendente.Application.Persistencia;
 using Atendente.Application.WhatsApp;
+using Atendente.Domain.Mensageria;
 using Microsoft.Extensions.Logging;
 
 namespace Atendente.Application.Mensageria;
@@ -10,6 +12,8 @@ namespace Atendente.Application.Mensageria;
 /// </summary>
 public sealed class ProcessarMensagemRecebida(
     IWhatsAppGateway whatsApp,
+    IAppDbContext contexto,
+    TimeProvider relogio,
     ILogger<ProcessarMensagemRecebida> logger) : IProcessarMensagemRecebida
 {
     public async Task ExecutarAsync(MensagemRecebida mensagem, CancellationToken cancellationToken)
@@ -22,6 +26,10 @@ public sealed class ProcessarMensagemRecebida(
         }
 
         var wamidDaResposta = await whatsApp.EnviarTextoAsync(mensagem.Remetente, mensagem.Texto, cancellationToken);
+
+        // Registrada para os webhooks de status (enviada, entregue, lida) encontrarem a mensagem pelo wamid.
+        contexto.Mensagens.Add(Mensagem.CriarTextoEnviado(wamidDaResposta, mensagem.Texto, relogio.GetUtcNow()));
+        await contexto.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("Mensagem {Wamid} respondida em eco com {WamidDaResposta}", mensagem.Wamid, wamidDaResposta);
     }

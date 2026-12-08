@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Atendente.Application.Mensageria;
+using Atendente.Domain.Mensageria;
 
 namespace Atendente.Infrastructure.WhatsApp.Webhook;
 
@@ -10,12 +11,14 @@ namespace Atendente.Infrastructure.WhatsApp.Webhook;
 public sealed record MensagemDoWebhook(string Wamid, string Payload);
 
 /// <summary>
-/// Lê o webhook da Meta: entry[] → changes[] → value → messages[].
-/// Um mesmo webhook pode trazer várias mensagens, e cada uma vira um item da fila.
+/// Lê o webhook da Meta: entry[] → changes[] → value → messages[] ou statuses[].
+/// Um mesmo webhook pode trazer vários itens: mensagens de pacientes viram itens da fila,
+/// e status de entrega atualizam as mensagens que enviamos.
 /// </summary>
 public static class NotificacaoWebhook
 {
     private const string CampoMensagens = "messages";
+    private const string CampoStatus = "statuses";
 
     /// <summary>
     /// Para cada mensagem, devolve o "value" original com só aquela mensagem dentro.
@@ -26,27 +29,79 @@ public static class NotificacaoWebhook
     {
         var mensagens = new List<MensagemDoWebhook>();
 
-        foreach (var entry in Itens(notificacao?["entry"]))
+        foreach (var value in Values(notificacao))
         {
-            foreach (var change in Itens(entry?["changes"]))
+            foreach (var mensagem in Itens(value[CampoMensagens]))
             {
-                if (LerTexto(change?["field"]) != CampoMensagens || change?["value"] is not JsonObject value)
+                var wamid = LerTexto(mensagem?["id"]);
+                if (!string.IsNullOrWhiteSpace(wamid))
                 {
-                    continue;
-                }
-
-                foreach (var mensagem in Itens(value[CampoMensagens]))
-                {
-                    var wamid = LerTexto(mensagem?["id"]);
-                    if (!string.IsNullOrWhiteSpace(wamid))
-                    {
-                        mensagens.Add(new MensagemDoWebhook(wamid, RecortarValue(value, mensagem!)));
-                    }
+                    mensagens.Add(new MensagemDoWebhook(wamid, RecortarValue(value, mensagem!)));
                 }
             }
         }
 
         return mensagens;
+    }
+
+    /// <summary>
+    /// Status de entrega das mensagens que enviamos: sent, delivered, read e failed.
+    /// Outros valores que a Meta venha a mandar são ignorados.
+    /// </summary>
+    public static IReadOnlyList<StatusRecebido> ExtrairStatus(JsonNode? notificacao)
+    {
+        var lista = new List<StatusRecebido>();
+
+        foreach (var value in Values(notificacao))
+        {
+            foreach (var item in Itens(value[CampoStatus]))
+            {
+                var wamid = LerTexto(item?["id"]);
+                StatusEntrega? status = LerTexto(item?["status"]) switch
+                {
+                    "sent" => StatusEntrega.Enviada,
+                    "delivered" => StatusEntrega.Entregue,
+                    "read" => StatusEntrega.Lida,
+                    "failed" => StatusEntrega.Falhou,
+                    _ => null,
+                };
+
+                if (!string.IsNullOrWhiteSpace(wamid) && status is not null)
+                {
+                    var erro = status == StatusEntrega.Falhou ? DescreverErro(item?["errors"]) : null;
+                    lista.Add(new StatusRecebido(wamid, status.Value, erro));
+                }
+            }
+        }
+
+        return lista;
+    }
+
+    // Só as changes do campo "messages": é nele que a Meta manda mensagens e status.
+    private static IEnumerable<JsonObject> Values(JsonNode? notificacao) =>
+        from entry in Itens(notificacao?["entry"])
+        from change in Itens(entry?["changes"])
+        where LerTexto(change?["field"]) == CampoMensagens && change?["value"] is JsonObject
+        select (JsonObject)change!["value"]!;
+
+    // Junta código, título e detalhe do primeiro erro que a Meta informou.
+    private static string? DescreverErro(JsonNode? erros)
+    {
+        var erro = Itens(erros).FirstOrDefault();
+        if (erro is null)
+        {
+            return null;
+        }
+
+        var partes = new[]
+        {
+            erro["code"]?.GetValueKind() == JsonValueKind.Number ? erro["code"]!.GetValue<int>().ToString(System.Globalization.CultureInfo.InvariantCulture) : null,
+            LerTexto(erro["title"]),
+            LerTexto(erro["error_data"]?["details"]),
+        };
+
+        var descricao = string.Join(" ", partes.Where(p => !string.IsNullOrWhiteSpace(p)));
+        return descricao.Length == 0 ? null : descricao;
     }
 
     /// <summary>

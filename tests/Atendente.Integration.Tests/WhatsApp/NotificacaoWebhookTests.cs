@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure.WhatsApp.Webhook;
 
 namespace Atendente.Integration.Tests.WhatsApp;
@@ -125,5 +126,44 @@ public class NotificacaoWebhookTests
         var erro = Assert.Throws<FormatException>(() => NotificacaoWebhook.LerMensagem(payload));
 
         Assert.Contains(campo, erro.Message);
+    }
+
+    [Theory]
+    [InlineData("sent", StatusEntrega.Enviada)]
+    [InlineData("delivered", StatusEntrega.Entregue)]
+    [InlineData("read", StatusEntrega.Lida)]
+    [InlineData("failed", StatusEntrega.Falhou)]
+    public void ExtrairStatus_StatusConhecido_TraduzParaStatusEntrega(string statusDaMeta, StatusEntrega esperado)
+    {
+        var webhook = WebhookDeTeste.ComStatusDeEntrega("wamid.ficticio-0001", statusDaMeta);
+
+        var status = Assert.Single(NotificacaoWebhook.ExtrairStatus(JsonNode.Parse(webhook)));
+
+        Assert.Equal("wamid.ficticio-0001", status.Wamid);
+        Assert.Equal(esperado, status.Status);
+    }
+
+    [Fact]
+    public void ExtrairStatus_StatusDesconhecido_EhIgnorado()
+    {
+        var webhook = WebhookDeTeste.ComStatusDeEntrega("wamid.ficticio-0001", "status-que-nao-existe");
+
+        Assert.Empty(NotificacaoWebhook.ExtrairStatus(JsonNode.Parse(webhook)));
+    }
+
+    [Fact]
+    public void ExtrairStatus_FailedSemErros_TrazErroNulo()
+    {
+        var webhook = WebhookDeTeste.ComStatusDeEntrega("wamid.ficticio-0001", "failed");
+
+        Assert.Null(Assert.Single(NotificacaoWebhook.ExtrairStatus(JsonNode.Parse(webhook))).Erro);
+    }
+
+    [Fact]
+    public void ExtrairStatus_WebhookDeMensagem_NaoDevolveStatus()
+    {
+        var webhook = WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001"));
+
+        Assert.Empty(NotificacaoWebhook.ExtrairStatus(JsonNode.Parse(webhook)));
     }
 }

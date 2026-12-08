@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using Atendente.Application.Persistencia;
 using Atendente.Application.WhatsApp;
 using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.Persistencia;
@@ -22,6 +23,7 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(opcoes => opcoes
             .UseNpgsql(connectionStringPostgres)
             .UseSnakeCaseNamingConvention());
+        services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
         services.AddScoped<FilaDeEntrada>();
 
         services.TryAddSingleton(TimeProvider.System);

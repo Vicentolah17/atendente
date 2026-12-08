@@ -46,12 +46,19 @@ internal static class WebhookDeTeste
         """;
 
     /// <summary>Webhook de status de entrega: traz statuses, não messages.</summary>
-    public static string ComStatusDeEntrega(string wamid) =>
+    public static string ComStatusDeEntrega(string wamid, string status = "delivered") =>
+        ComStatus(StatusDeEntrega(wamid, status));
+
+    /// <summary>Webhook de status com os itens dados (veja <see cref="StatusDeEntrega"/>).</summary>
+    public static string ComStatus(params string[] status) =>
         $$"""
         {"object":"whatsapp_business_account","entry":[{"id":"100000000000001","changes":[{"value":{
           "messaging_product":"whatsapp",
           "metadata":{"display_phone_number":"556330000000","phone_number_id":"{{PhoneNumberId}}"},
-          "statuses":[{"id":"{{wamid}}","status":"delivered","timestamp":"1765200000","recipient_id":"5563900000001"}]
+          "statuses":[{{string.Join(",", status)}}]
         },"field":"messages"}]}]}
         """;
+
+    public static string StatusDeEntrega(string wamid, string status, string? errosJson = null) =>
+        $$$"""{"id":"{{{wamid}}}","status":"{{{status}}}","timestamp":"1765200000","recipient_id":"5563900000001"{{{(errosJson is null ? "" : ",\"errors\":" + errosJson)}}}}""";
 }

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Atendente.Api.Filters;
+using Atendente.Application.Mensageria;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.WhatsApp;
@@ -17,6 +18,7 @@ namespace Atendente.Api.Controllers;
 public sealed class WhatsAppWebhookController(
     IOptions<WhatsAppOptions> opcoes,
     FilaDeEntrada fila,
+    IAtualizarStatusMensagem atualizarStatus,
     TimeProvider relogio,
     ILogger<WhatsAppWebhookController> logger) : ControllerBase
 {
@@ -45,6 +47,7 @@ public sealed class WhatsAppWebhookController(
     /// <summary>
     /// Recebe as notificações da Meta. Só chega aqui o que passou pela validação da assinatura.
     /// Grava cada mensagem na fila e responde na hora: quem responde o paciente é o worker.
+    /// Status de entrega (enviada, entregue, lida, falhou) são gravados direto, por serem só uma atualização.
     /// </summary>
     [HttpPost]
     [ServiceFilter<ValidarAssinaturaWhatsAppFilter>]
@@ -84,6 +87,11 @@ public sealed class WhatsAppWebhookController(
         {
             logger.LogInformation(
                 "Webhook do WhatsApp recebido: {Mensagens} mensagens, {Novas} novas na fila", mensagens.Count, novas);
+        }
+
+        foreach (var status in NotificacaoWebhook.ExtrairStatus(notificacao))
+        {
+            await atualizarStatus.ExecutarAsync(status, cancellationToken);
         }
 
         return Ok();
