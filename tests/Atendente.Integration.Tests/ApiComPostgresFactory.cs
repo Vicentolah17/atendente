@@ -1,3 +1,4 @@
+using Atendente.Application.Tenancy;
 using Atendente.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,7 +42,7 @@ public sealed class ApiComPostgresFactory : ApiFactory, IAsyncLifetime
 
         var connectionString = new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString()) { Database = nome }.ToString();
         var opcoes = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).UseSnakeCaseNamingConvention().Options;
-        await using var contexto = new AppDbContext(opcoes);
+        await using var contexto = new AppDbContext(opcoes, new TenantContext());
         await contexto.Database.MigrateAsync(TestContext.Current.CancellationToken);
 
         return connectionString;

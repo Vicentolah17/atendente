@@ -3,6 +3,7 @@ using Atendente.Application.Persistencia;
 using Atendente.Application.WhatsApp;
 using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.Persistencia;
+using Atendente.Infrastructure.Persistencia.Tenancy;
 using Atendente.Infrastructure.WhatsApp;
 using Atendente.Infrastructure.WhatsApp.CloudApi;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,8 @@ public static class DependencyInjection
     {
         services.AddDbContext<AppDbContext>(opcoes => opcoes
             .UseNpgsql(connectionStringPostgres)
-            .UseSnakeCaseNamingConvention());
+            .UseSnakeCaseNamingConvention()
+            .AddInterceptors(new IsolamentoPorClinicaInterceptor()));
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
         services.AddScoped<FilaDeEntrada>();
 

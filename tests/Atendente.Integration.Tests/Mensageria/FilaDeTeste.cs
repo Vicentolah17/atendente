@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
+using Atendente.Application;
 using Atendente.Application.Mensageria;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure;
@@ -57,6 +58,7 @@ internal sealed class FilaDeTeste
         var casoDeUso = new CasoDeUsoFalso();
 
         var services = new ServiceCollection().AddLogging();
+        services.AddApplication();
         services.AddSingleton(relogioReal ?? relogio);
         services.AddSingleton<IProcessarMensagemRecebida>(casoDeUso);
         services.AddInfrastructure(

@@ -1,5 +1,7 @@
+using Atendente.Domain.Clinicas;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure.Persistencia;
+using Atendente.Infrastructure.Persistencia.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -54,6 +56,21 @@ public class AppDbContextTests(ApiFactory api)
         var entidade = ObterEntidade();
 
         Assert.Equal(typeof(string), entidade.FindProperty(nameof(MensagemEntrada.Status))!.GetProviderClrType());
+    }
+
+    [Fact]
+    public void Modelo_EntidadesDeClinica_TodasTemOFiltroDeClinica()
+    {
+        using var escopo = api.Services.CreateScope();
+        var contexto = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        // Vale para as entidades de hoje e as futuras: quem implementa IPertenceAClinica é filtrado.
+        var semFiltro = contexto.Model.GetEntityTypes()
+            .Where(t => typeof(IPertenceAClinica).IsAssignableFrom(t.ClrType))
+            .Where(t => t.FindDeclaredQueryFilter(FiltroDeClinica.Nome) is null)
+            .Select(t => t.ClrType.Name);
+
+        Assert.Empty(semFiltro);
     }
 
     private Microsoft.EntityFrameworkCore.Metadata.IEntityType ObterEntidade()
