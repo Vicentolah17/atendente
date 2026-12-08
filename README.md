@@ -1,0 +1,132 @@
+# Atendente
+
+[![CI](https://github.com/Vicentolah17/atendente/actions/workflows/ci.yml/badge.svg)](https://github.com/Vicentolah17/atendente/actions/workflows/ci.yml)
+
+Multi-tenant WhatsApp assistant for healthcare clinics, built with C# and .NET 10.
+
+Each clinic gets a dedicated number on the official **WhatsApp Cloud API** and an AI agent that answers patients 24/7: it qualifies the lead, looks up the clinic's own procedures, prices and opening hours through tools (it never makes up a price), records appointment requests and hands the conversation over to the clinic's staff when a human is needed.
+
+> **Status:** early development. Phase 0 (foundation) is done; the messaging pipeline is next. See the [roadmap](#roadmap).
+
+## Tech stack
+
+| Area | Choice |
+|---|---|
+| Platform | .NET 10 (LTS), C# 14, ASP.NET Core with Controllers |
+| Data | PostgreSQL 18, EF Core 10 with Npgsql |
+| Messaging | WhatsApp Cloud API (official, by Meta) via typed `HttpClient` |
+| AI | Anthropic Messages API (Claude) with tool use, behind an `ILlmClient` port |
+| Background work | `BackgroundService` reading a PostgreSQL queue with `FOR UPDATE SKIP LOCKED` |
+| Observability | Serilog structured logging, health checks |
+| Tests | xUnit v3 on Microsoft.Testing.Platform, Testcontainers (planned) |
+| Tooling | Docker Compose, GitHub Actions, central package management |
+
+## Architecture
+
+```
+  Patient's phone
+        │
+        ▼
+  WhatsApp Cloud API ──── POST /webhooks/whatsapp (HMAC-SHA256 signed)
+        ▲                          │
+        │                          ▼
+        │                ┌───────────────────┐  insert, 200 OK   ┌────────────────────┐
+        │                │   Atendente.Api   │ ────────────────▶ │     PostgreSQL     │
+        │                │   (Controllers)   │                   │ inbound queue +    │
+        │                └───────────────────┘                   │ data per ClinicaId │
+        │                                                        └─────────┬──────────┘
+        │                                                                  │ FOR UPDATE SKIP LOCKED
+        │                                                                  ▼
+        │      send reply                                        ┌────────────────────┐  tool use  ┌──────────┐
+        └─────────────────────────────────────────────────────── │       Worker       │ ◀────────▶ │  Claude  │
+                                                                 └────────────────────┘            └──────────┘
+```
+
+The webhook only validates, stores and acknowledges. All the slow work (AI, sending) happens in the worker, so Meta never waits and retried deliveries are deduplicated by the message id (`wamid`).
+
+Clean Architecture layers, with dependencies pointing inwards only:
+
+```
+Atendente.Api  ──▶  Atendente.Infrastructure  ──▶  Atendente.Application  ──▶  Atendente.Domain
+(composition,       (EF Core, WhatsApp and         (use cases, ports,          (entities, rules,
+ controllers)        Anthropic clients, worker)     prompt and agent tools)     conversation state machine)
+```
+
+Multi-tenancy uses a single database with a `ClinicaId` column on every tenant table, enforced by an EF Core global query filter and a `SaveChanges` interceptor.
+
+### Domain glossary
+
+Business terms are kept in Portuguese, the way clinics talk about them. Technical terms are in English.
+
+| Code term | Meaning |
+|---|---|
+| `Clinica` | Clinic (the tenant) |
+| `Paciente` | Patient |
+| `Conversa` | Conversation |
+| `Mensagem` | Message |
+| `Procedimento` | Procedure or service offered, with its price |
+| `HorarioFuncionamento` | Opening hours |
+| `SolicitacaoAgendamento` | Appointment request, confirmed later by the front desk |
+| `Handoff` | Transfer of the conversation to a human |
+
+## Running locally
+
+Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [Docker](https://www.docker.com/).
+
+1. Create your local environment file and change the password in it:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   If port 5432 is already taken by a local PostgreSQL, set `POSTGRES_PORT=5433` (or another free port) in `.env`.
+
+2. Start the database:
+
+   ```bash
+   docker compose up -d
+   ```
+
+3. Store the connection string with [user secrets](https://learn.microsoft.com/aspnet/core/security/app-secrets), using the same password and port as `.env`:
+
+   ```bash
+   dotnet user-secrets set "ConnectionStrings:Postgres" "Host=localhost;Port=5432;Database=atendente;Username=atendente;Password=YOUR_PASSWORD" --project src/Atendente.Api
+   ```
+
+4. Run the API and check its health:
+
+   ```bash
+   dotnet run --project src/Atendente.Api
+   curl http://localhost:5052/health
+   ```
+
+   Expected response: `Healthy`.
+
+### Tests
+
+```bash
+dotnet test
+```
+
+## Roadmap
+
+| Phase | Goal | Status |
+|---|---|---|
+| 0. Foundation | Solution, layers, CI, local database, logging, health check, docs | Done |
+| 1. Messaging | Webhook verification and signature, inbound queue, worker, echo reply | Next |
+| 2. Multi-tenant | Clinics, tenant isolation with filters and interceptor, isolation tests | Planned |
+| 3. Brain | Claude integration, layered prompt, agent tools, history, token cost | Planned |
+| 4. Handoff and scheduling | Appointment requests, human handoff, front desk notification | Planned |
+| 5. Admin and LGPD | JWT admin API, monthly report, data retention and deletion | Planned |
+| 6. Production | Docker image, deploy, backups, operational alerts | Planned |
+
+## Documentation
+
+Written in Portuguese, the project's working language:
+
+- [Architecture](docs/arquitetura.md)
+- Architecture Decision Records:
+  - [0001 · .NET 10 LTS](docs/adr/0001-dotnet-10-lts.md)
+  - [0002 · Multi-tenancy by `ClinicaId` column](docs/adr/0002-multi-tenant-coluna-clinicaid.md)
+  - [0003 · Official WhatsApp Cloud API](docs/adr/0003-whatsapp-cloud-api-oficial.md)
+  - [0004 · Queue in PostgreSQL](docs/adr/0004-fila-no-postgres.md)
