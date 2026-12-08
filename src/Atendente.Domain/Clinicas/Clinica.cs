@@ -1,0 +1,114 @@
+namespace Atendente.Domain.Clinicas;
+
+/// <summary>
+/// A clínica cliente: o tenant do sistema. Tudo o que pertence a ela carrega a ClinicaId.
+/// </summary>
+public sealed class Clinica
+{
+    public const int TamanhoMaximoNome = 150;
+    public const int TamanhoMaximoNicho = 60;
+    public const int TamanhoMaximoEndereco = 300;
+    public const int TamanhoMaximoFusoHorario = 60;
+
+    /// <summary>Palmas-TO não tem horário de verão e segue o fuso do Tocantins.</summary>
+    public const string FusoHorarioPadrao = "America/Araguaina";
+
+    private readonly List<NumeroWhatsApp> _numerosWhatsApp = [];
+
+    public Guid Id { get; private set; }
+
+    public string Nome { get; private set; } = string.Empty;
+
+    /// <summary>Área de atuação, como "Estética" ou "Fisioterapia". Ajuda a dar o tom do atendimento.</summary>
+    public string Nicho { get; private set; } = string.Empty;
+
+    public StatusClinica Status { get; private set; }
+
+    /// <summary>Fuso no formato IANA (ex.: America/Araguaina), usado para horários e prazos.</summary>
+    public string FusoHorario { get; private set; } = FusoHorarioPadrao;
+
+    public string? Endereco { get; private set; }
+
+    public DateTimeOffset CriadaEm { get; private set; }
+
+    /// <summary>Números do WhatsApp Business pelos quais a clínica atende.</summary>
+    public IReadOnlyList<NumeroWhatsApp> NumerosWhatsApp => _numerosWhatsApp;
+
+    // Usado pelo EF Core ao ler do banco.
+    private Clinica()
+    {
+    }
+
+    public static Clinica Criar(
+        string nome,
+        string nicho,
+        DateTimeOffset agora,
+        string fusoHorario = FusoHorarioPadrao,
+        string? endereco = null)
+    {
+        var clinica = new Clinica
+        {
+            Id = Guid.CreateVersion7(agora),
+            Status = StatusClinica.Ativa,
+            CriadaEm = agora.ToUniversalTime(),
+        };
+        clinica.AtualizarCadastro(nome, nicho, fusoHorario, endereco);
+
+        return clinica;
+    }
+
+    public void AtualizarCadastro(string nome, string nicho, string fusoHorario, string? endereco)
+    {
+        Nome = Validar(nome, TamanhoMaximoNome, nameof(nome));
+        Nicho = Validar(nicho, TamanhoMaximoNicho, nameof(nicho));
+        FusoHorario = ValidarFusoHorario(fusoHorario);
+        Endereco = string.IsNullOrWhiteSpace(endereco) ? null : Validar(endereco, TamanhoMaximoEndereco, nameof(endereco));
+    }
+
+    public void Suspender() => Status = StatusClinica.Suspensa;
+
+    public void Reativar() => Status = StatusClinica.Ativa;
+
+    public bool EstaAtiva => Status == StatusClinica.Ativa;
+
+    /// <summary>
+    /// Liga um número do WhatsApp Business à clínica. O token chega já criptografado:
+    /// o Domain nunca vê o token em texto puro.
+    /// </summary>
+    public NumeroWhatsApp AdicionarNumeroWhatsApp(string phoneNumberId, string wabaId, string tokenCriptografado)
+    {
+        if (_numerosWhatsApp.Any(n => n.PhoneNumberId == phoneNumberId))
+        {
+            throw new InvalidOperationException($"O número {phoneNumberId} já está ligado a esta clínica.");
+        }
+
+        var numero = NumeroWhatsApp.Criar(Id, phoneNumberId, wabaId, tokenCriptografado);
+        _numerosWhatsApp.Add(numero);
+
+        return numero;
+    }
+
+    /// <summary>Converte um horário para o fuso da clínica.</summary>
+    public DateTimeOffset HorarioLocal(DateTimeOffset instante) =>
+        TimeZoneInfo.ConvertTime(instante, TimeZoneInfo.FindSystemTimeZoneById(FusoHorario));
+
+    private static string Validar(string valor, int tamanhoMaximo, string nomeDoCampo)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(valor, nomeDoCampo);
+        var limpo = valor.Trim();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limpo.Length, tamanhoMaximo, nomeDoCampo);
+
+        return limpo;
+    }
+
+    private static string ValidarFusoHorario(string fusoHorario)
+    {
+        var valor = Validar(fusoHorario, TamanhoMaximoFusoHorario, nameof(fusoHorario));
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(valor, out _))
+        {
+            throw new ArgumentException($"Fuso horário desconhecido: {valor}. Use o formato IANA, como {FusoHorarioPadrao}.", nameof(fusoHorario));
+        }
+
+        return valor;
+    }
+}
