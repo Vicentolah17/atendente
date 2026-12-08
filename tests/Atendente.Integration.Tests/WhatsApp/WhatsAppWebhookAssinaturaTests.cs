@@ -1,14 +1,10 @@
 using System.Net;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace Atendente.Integration.Tests.WhatsApp;
 
 [Collection(ApiCollection.Nome)]
 public class WhatsAppWebhookAssinaturaTests(ApiFactory api)
 {
-    private const string Rota = "/webhooks/whatsapp";
-    private const string Header = "X-Hub-Signature-256";
     private const string Payload = """{"object":"whatsapp_business_account","entry":[]}""";
 
     [Fact]
@@ -69,20 +65,8 @@ public class WhatsAppWebhookAssinaturaTests(ApiFactory api)
     private async Task<HttpResponseMessage> Enviar(string corpo, string? assinatura)
     {
         using var client = api.CreateClient();
-        using var requisicao = new HttpRequestMessage(HttpMethod.Post, Rota)
-        {
-            Content = new StringContent(corpo, Encoding.UTF8, "application/json"),
-        };
-
-        if (assinatura is not null)
-        {
-            requisicao.Headers.TryAddWithoutValidation(Header, assinatura);
-        }
-
-        return await client.SendAsync(requisicao, TestContext.Current.CancellationToken);
+        return await WebhookDeTeste.EnviarAsync(client, corpo, assinatura);
     }
 
-    private static string Assinar(string corpo, string secret) =>
-        "sha256=" + Convert.ToHexStringLower(
-            HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes(corpo)));
+    private static string Assinar(string corpo, string secret) => WebhookDeTeste.Assinar(corpo, secret);
 }

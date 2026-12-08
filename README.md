@@ -122,6 +122,8 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
 
 ### Tests
 
+Docker must be running: the integration tests start a disposable PostgreSQL container with [Testcontainers](https://dotnet.testcontainers.org/) and apply the migrations to it.
+
 ```bash
 dotnet test
 ```

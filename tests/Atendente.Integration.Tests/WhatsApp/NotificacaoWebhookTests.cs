@@ -1,0 +1,89 @@
+using System.Text.Json.Nodes;
+using Atendente.Infrastructure.WhatsApp.Webhook;
+
+namespace Atendente.Integration.Tests.WhatsApp;
+
+public class NotificacaoWebhookTests
+{
+    [Fact]
+    public void ExtrairMensagens_UmaMensagemDeTexto_DevolveOWamid()
+    {
+        var webhook = WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001"));
+
+        var mensagens = NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook));
+
+        var mensagem = Assert.Single(mensagens);
+        Assert.Equal("wamid.ficticio-0001", mensagem.Wamid);
+    }
+
+    [Fact]
+    public void ExtrairMensagens_UmaMensagemDeTexto_PayloadLevaMetadataContatoEAMensagem()
+    {
+        var webhook = WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001", "Bom dia"));
+
+        var payload = JsonNode.Parse(Assert.Single(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook))).Payload)!;
+
+        Assert.Equal(WebhookDeTeste.PhoneNumberId, payload["metadata"]!["phone_number_id"]!.GetValue<string>());
+        Assert.Equal("Paciente Ficticio", payload["contacts"]![0]!["profile"]!["name"]!.GetValue<string>());
+        Assert.Equal("Bom dia", Assert.Single(payload["messages"]!.AsArray())!["text"]!["body"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void ExtrairMensagens_VariasMensagensNoMesmoWebhook_CadaPayloadLevaSoASua()
+    {
+        var webhook = WebhookDeTeste.ComMensagens(
+            WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001"),
+            WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0002"));
+
+        var mensagens = NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook));
+
+        Assert.Equal(["wamid.ficticio-0001", "wamid.ficticio-0002"], mensagens.Select(m => m.Wamid));
+        Assert.All(mensagens, m =>
+        {
+            var dentroDoPayload = Assert.Single(JsonNode.Parse(m.Payload)!["messages"]!.AsArray());
+            Assert.Equal(m.Wamid, dentroDoPayload!["id"]!.GetValue<string>());
+        });
+    }
+
+    [Fact]
+    public void ExtrairMensagens_VariasEntries_JuntaAsMensagensDeTodas()
+    {
+        var primeira = JsonNode.Parse(WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001")))!;
+        var segunda = JsonNode.Parse(WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0002")))!;
+        primeira["entry"]!.AsArray().Add(segunda["entry"]![0]!.DeepClone());
+
+        var mensagens = NotificacaoWebhook.ExtrairMensagens(primeira);
+
+        Assert.Equal(["wamid.ficticio-0001", "wamid.ficticio-0002"], mensagens.Select(m => m.Wamid));
+    }
+
+    [Fact]
+    public void ExtrairMensagens_SoStatusDeEntrega_NaoDevolveNada()
+    {
+        var webhook = WebhookDeTeste.ComStatusDeEntrega("wamid.ficticio-0001");
+
+        Assert.Empty(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook)));
+    }
+
+    [Fact]
+    public void ExtrairMensagens_MensagemSemId_EhIgnorada()
+    {
+        var webhook = WebhookDeTeste.ComMensagens(
+            """{"from":"5563900000001","type":"text","text":{"body":"sem id"}}""",
+            WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001"));
+
+        var mensagem = Assert.Single(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook)));
+        Assert.Equal("wamid.ficticio-0001", mensagem.Wamid);
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("""{"object":"whatsapp_business_account","entry":[]}""")]
+    [InlineData("""{"object":"whatsapp_business_account","entry":"nao-e-lista"}""")]
+    [InlineData("""{"entry":[{"changes":[{"field":"account_update","value":{"messages":[{"id":"wamid.x"}]}}]}]}""")]
+    public void ExtrairMensagens_SemMensagensRecebidas_DevolveListaVazia(string json)
+    {
+        Assert.Empty(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(json)));
+    }
+}
