@@ -77,24 +77,31 @@ internal sealed class FilaDeTeste
         return new FilaDeTeste(provider, relogio, casoDeUso, clinicaId);
     }
 
-    /// <summary>Escopo com a clínica de teste definida, para ler e gravar dados dela.</summary>
-    public AsyncServiceScope CriarEscopoDaClinica()
+    /// <summary>Escopo com uma clínica definida (a de teste, se nenhuma for dada), para ler e gravar dados dela.</summary>
+    public AsyncServiceScope CriarEscopoDaClinica(Guid? clinicaId = null)
     {
         var escopo = Servicos.CreateAsyncScope();
-        escopo.ServiceProvider.GetRequiredService<ITenantContext>().Definir(ClinicaId);
+        escopo.ServiceProvider.GetRequiredService<ITenantContext>().Definir(clinicaId ?? ClinicaId);
         return escopo;
     }
 
-    /// <summary>Grava uma mensagem de texto como o webhook gravaria, com o payload no formato real.</summary>
-    public async Task<string> EnfileirarAsync(string texto = "Oi", DateTimeOffset? quando = null)
+    /// <summary>
+    /// Grava uma mensagem de texto como o webhook gravaria, com o payload no formato real.
+    /// Sem clínica informada, vai para a clínica de teste, pelo número dela.
+    /// </summary>
+    public async Task<string> EnfileirarAsync(
+        string texto = "Oi",
+        DateTimeOffset? quando = null,
+        Guid? clinicaId = null,
+        string phoneNumberId = WebhookDeTeste.PhoneNumberId)
     {
         var wamid = $"wamid.teste-{Guid.NewGuid():N}";
-        var webhook = WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto(wamid, texto));
+        var webhook = WebhookDeTeste.ComMensagensDoNumero(phoneNumberId, WebhookDeTeste.MensagemDeTexto(wamid, texto));
         var payload = Assert.Single(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook))).Payload;
 
         await using var escopo = Servicos.CreateAsyncScope();
         var fila = escopo.ServiceProvider.GetRequiredService<FilaDeEntrada>();
-        await fila.EnfileirarAsync(MensagemEntrada.Criar(ClinicaId, wamid, payload, quando ?? Relogio.GetUtcNow()), TestContext.Current.CancellationToken);
+        await fila.EnfileirarAsync(MensagemEntrada.Criar(clinicaId ?? ClinicaId, wamid, payload, quando ?? Relogio.GetUtcNow()), TestContext.Current.CancellationToken);
 
         return wamid;
     }
