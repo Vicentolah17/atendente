@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Atendente.Api.Filters;
 using Atendente.Infrastructure.WhatsApp;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -33,6 +34,13 @@ public sealed class WhatsAppWebhookController(
         logger.LogInformation("Webhook do WhatsApp verificado pela Meta");
         return Content(challenge, "text/plain");
     }
+
+    /// <summary>
+    /// Recebe as notificações da Meta. Só chega aqui o que passou pela validação da assinatura.
+    /// </summary>
+    [HttpPost]
+    [ServiceFilter<ValidarAssinaturaWhatsAppFilter>]
+    public IActionResult Receber() => Ok();
 
     // Comparação em tempo constante: o tempo de resposta não revela quantos caracteres acertaram.
     private bool VerifyTokenConfere(string? verifyToken) =>

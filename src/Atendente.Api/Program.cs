@@ -1,3 +1,4 @@
+using Atendente.Api.Filters;
 using Atendente.Infrastructure;
 using Serilog;
 using Serilog.Formatting.Compact;
@@ -39,6 +40,7 @@ try
     builder.Services.AddInfrastructure(builder.Configuration);
 
     builder.Services.AddControllers();
+    builder.Services.AddScoped<ValidarAssinaturaWhatsAppFilter>();
     builder.Services.AddOpenApi();
 
     var app = builder.Build();

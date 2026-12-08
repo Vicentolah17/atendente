@@ -13,6 +13,7 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(WhatsAppOptions.Secao))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<WhatsAppOptions>, WhatsAppOptionsValidator>();
+        services.AddSingleton<AssinaturaWebhook>();
 
         return services;
     }
