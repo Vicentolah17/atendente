@@ -94,6 +94,45 @@ public class SeedDeDesenvolvimentoTests(ApiComPostgresFactory postgres)
     }
 
     [Fact]
+    public async Task ExecutarAsync_BancoSemAsClinicas_CriaProcedimentosHorariosEConveniosDeCadaUma()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await Executar(fila);
+
+        var clinicas = await ClinicasDoSeed(fila);
+        var estetica = clinicas.Single(c => c.Nome == SeedDeDesenvolvimento.NomeEstetica);
+        var fisioterapia = clinicas.Single(c => c.Nome == SeedDeDesenvolvimento.NomeFisioterapia);
+        Assert.Equal(SeedDeDesenvolvimento.ConveniosDaEstetica, estetica.Convenios);
+        Assert.Equal(SeedDeDesenvolvimento.ConveniosDaFisioterapia, fisioterapia.Convenios);
+
+        var (procedimentosEstetica, horariosEstetica) = await CatalogoDe(fila, estetica.Id);
+        Assert.Contains(procedimentosEstetica, p => p.Nome == "Limpeza de pele" && p.Preco == Preco.Fixo(150m));
+        Assert.Contains(procedimentosEstetica, p => p.Preco.Tipo == TipoPreco.APartirDe);
+        Assert.Contains(procedimentosEstetica, p => p.Preco.Tipo == TipoPreco.SobAvaliacao);
+        Assert.Equal(11, horariosEstetica.Count);
+
+        var (procedimentosFisioterapia, horariosFisioterapia) = await CatalogoDe(fila, fisioterapia.Id);
+        Assert.Contains(procedimentosFisioterapia, p => p.Nome == "Avaliação fisioterapêutica");
+        Assert.Equal(5, horariosFisioterapia.Count);
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_DuasVezes_NaoDuplicaOCatalogo()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await Executar(fila);
+        var estetica = (await ClinicasDoSeed(fila)).Single(c => c.Nome == SeedDeDesenvolvimento.NomeEstetica);
+        var (antes, horariosAntes) = await CatalogoDe(fila, estetica.Id);
+        await Executar(fila);
+        var (depois, horariosDepois) = await CatalogoDe(fila, estetica.Id);
+
+        Assert.Equal(antes.Count, depois.Count);
+        Assert.Equal(horariosAntes.Count, horariosDepois.Count);
+    }
+
+    [Fact]
     public async Task ExecutarAsync_DuasVezes_NaoDuplicaNada()
     {
         var fila = await FilaDeTeste.CriarAsync(postgres);
@@ -174,6 +213,7 @@ public class SeedDeDesenvolvimentoTests(ApiComPostgresFactory postgres)
         await using var escopo = fila.Servicos.CreateAsyncScope();
         var seed = new SeedDeDesenvolvimento(
             escopo.ServiceProvider.GetRequiredService<AppDbContext>(),
+            escopo.ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
             escopo.ServiceProvider.GetRequiredService<ProtetorDeToken>(),
             Options.Create(new SeedOptions { NumeroDeTeste = numeroDeTeste }),
             fila.Relogio,
@@ -192,6 +232,14 @@ public class SeedDeDesenvolvimentoTests(ApiComPostgresFactory postgres)
             .Include(c => c.NumerosWhatsApp)
             .Where(c => c.Id != fila.ClinicaId)
             .ToListAsync(Cancelamento);
+    }
+
+    private static async Task<(List<Procedimento> Procedimentos, List<HorarioFuncionamento> Horarios)> CatalogoDe(FilaDeTeste fila, Guid clinicaId)
+    {
+        await using var escopo = fila.CriarEscopoDaClinica(clinicaId);
+        var contexto = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        return (await contexto.Procedimentos.ToListAsync(Cancelamento), await contexto.HorariosFuncionamento.ToListAsync(Cancelamento));
     }
 
     private static async Task<string> TokenGravado(FilaDeTeste fila)

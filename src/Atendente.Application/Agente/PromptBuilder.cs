@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using Atendente.Domain.Atendimento;
 using Atendente.Domain.Clinicas;
@@ -15,9 +14,6 @@ namespace Atendente.Application.Agente;
 /// </remarks>
 public sealed class PromptBuilder
 {
-    private static readonly string[] DiasDaSemana =
-        ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
-
     private readonly string _base;
     private readonly string _exemplos;
 
@@ -78,15 +74,19 @@ public sealed class PromptBuilder
         var local = clinica.HorarioLocal(agora);
 
         prompt.Append("<contexto_da_conversa>\n");
-        prompt.Append("Agora: ")
-            .Append(DiasDaSemana[(int)local.DayOfWeek])
-            .Append(", ")
-            .Append(local.ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.InvariantCulture))
-            .Append(" (horário da clínica).\n");
+        prompt.Append("Agora: ").Append(Calendario.DataEHora(local)).Append(" (horário da clínica).\n");
         prompt.Append("Situação da conversa: ").Append(DescreverEstado(conversa.Estado)).Append('\n');
         prompt.Append(paciente.Nome is { } nome
             ? $"Nome do paciente: {Neutralizar(nome)}.\n"
             : "Nome do paciente: ainda não informado.\n");
+        prompt.Append(paciente.Interesse is { } interesse
+            ? $"Interesse: {Neutralizar(interesse)}.\n"
+            : "Interesse: ainda não informado.\n");
+
+        if (paciente.Urgencia is { } urgencia)
+        {
+            prompt.Append("Urgência: ").Append(DescreverUrgencia(urgencia)).Append('\n');
+        }
 
         if (conversa.Resumo is { } resumo)
         {
@@ -107,6 +107,14 @@ public sealed class PromptBuilder
             ? $"{aviso} Política de privacidade: {link}"
             : aviso;
     }
+
+    private static string DescreverUrgencia(Urgencia urgencia) => urgencia switch
+    {
+        Urgencia.Baixa => "baixa, está pesquisando.",
+        Urgencia.Media => "média, quer fazer nas próximas semanas.",
+        Urgencia.Alta => "alta, quer resolver logo.",
+        _ => throw new ArgumentOutOfRangeException(nameof(urgencia), urgencia, "Urgência desconhecida."),
+    };
 
     private static string DescreverEstado(EstadoConversa estado) => estado switch
     {

@@ -106,6 +106,28 @@ public class PromptBuilderTests
     }
 
     [Fact]
+    public void Montar_PacienteSemInteresse_DizQueAindaNaoInformouENaoFalaDeUrgencia()
+    {
+        var prompt = Montar();
+
+        Assert.Contains("Interesse: ainda não informado.", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("Urgência:", prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Montar_PacienteComInteresseEUrgencia_TrazOsDois()
+    {
+        var paciente = NovoPaciente();
+        paciente.RegistrarInteresse("limpeza de pele");
+        paciente.InformarUrgencia(Urgencia.Alta);
+
+        var prompt = Montar(paciente: paciente);
+
+        Assert.Contains("Interesse: limpeza de pele.\n", prompt, StringComparison.Ordinal);
+        Assert.Contains("Urgência: alta, quer resolver logo.\n", prompt, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Montar_ConversaComResumo_TrazOResumo()
     {
         var paciente = NovoPaciente();

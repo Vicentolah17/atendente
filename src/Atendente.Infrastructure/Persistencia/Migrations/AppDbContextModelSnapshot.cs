@@ -99,6 +99,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("etapa_no_funil");
 
+                    b.Property<string>("Interesse")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("interesse");
+
                     b.Property<string>("Nome")
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)")
@@ -119,6 +124,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("telefone");
+
+                    b.Property<string>("Urgencia")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("urgencia");
 
                     b.HasKey("Id")
                         .HasName("pk_pacientes");
@@ -188,6 +198,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("Convenios")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("convenios");
 
                     b.Property<DateTimeOffset>("CriadaEm")
                         .HasColumnType("timestamp with time zone")

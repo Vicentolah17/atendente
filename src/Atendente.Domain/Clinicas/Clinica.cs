@@ -9,6 +9,7 @@ public sealed class Clinica
     public const int TamanhoMaximoNicho = 60;
     public const int TamanhoMaximoEndereco = 300;
     public const int TamanhoMaximoFusoHorario = 60;
+    public const int TamanhoMaximoConvenios = 500;
 
     /// <summary>Palmas-TO não tem horário de verão e segue o fuso do Tocantins.</summary>
     public const string FusoHorarioPadrao = "America/Araguaina";
@@ -28,6 +29,12 @@ public sealed class Clinica
     public string FusoHorario { get; private set; } = FusoHorarioPadrao;
 
     public string? Endereco { get; private set; }
+
+    /// <summary>
+    /// Convênios aceitos, em texto livre, como a clínica informou (ex.: "Só particular").
+    /// Vazio quando a clínica ainda não informou: o agente não pode concluir nada.
+    /// </summary>
+    public string? Convenios { get; private set; }
 
     public DateTimeOffset CriadaEm { get; private set; }
 
@@ -67,6 +74,9 @@ public sealed class Clinica
         FusoHorario = ValidarFusoHorario(fusoHorario);
         Endereco = string.IsNullOrWhiteSpace(endereco) ? null : Validar(endereco, TamanhoMaximoEndereco, nameof(endereco));
     }
+
+    public void InformarConvenios(string? convenios) =>
+        Convenios = string.IsNullOrWhiteSpace(convenios) ? null : Validar(convenios, TamanhoMaximoConvenios, nameof(convenios));
 
     public void ConfigurarAgente(ConfiguracaoAgente configuracao)
     {

@@ -93,5 +93,79 @@ public class PacienteTests
         Assert.Throws<ArgumentOutOfRangeException>(() => NovoPaciente().AvancarNoFunil((EtapaFunil)99));
     }
 
+    [Fact]
+    public void RegistrarInteresse_TextoComEspacos_GuardaSemOsEspacos()
+    {
+        var paciente = NovoPaciente();
+
+        paciente.RegistrarInteresse("  limpeza de pele ");
+
+        Assert.Equal("limpeza de pele", paciente.Interesse);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void RegistrarInteresse_EmBranco_LancaArgumentException(string interesse)
+    {
+        Assert.Throws<ArgumentException>(() => NovoPaciente().RegistrarInteresse(interesse));
+    }
+
+    [Fact]
+    public void RegistrarInteresse_MaiorQueOLimite_LancaArgumentOutOfRangeException()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => NovoPaciente().RegistrarInteresse(new string('a', Paciente.TamanhoMaximoInteresse + 1)));
+    }
+
+    [Fact]
+    public void RegistrarInteresse_SemNome_ContinuaNovo()
+    {
+        var paciente = NovoPaciente();
+
+        paciente.RegistrarInteresse("limpeza de pele");
+
+        Assert.Equal(EtapaFunil.Novo, paciente.EtapaNoFunil);
+    }
+
+    [Fact]
+    public void InformarNome_DepoisDoInteresse_FicaQualificado()
+    {
+        var paciente = NovoPaciente();
+        paciente.RegistrarInteresse("limpeza de pele");
+
+        paciente.InformarNome("Maria Fictícia");
+
+        Assert.Equal(EtapaFunil.Qualificado, paciente.EtapaNoFunil);
+    }
+
+    [Fact]
+    public void RegistrarInteresse_JaPediuAgendamento_NaoVoltaParaQualificado()
+    {
+        var paciente = NovoPaciente();
+        paciente.InformarNome("Maria Fictícia");
+        paciente.AvancarNoFunil(EtapaFunil.AgendamentoSolicitado);
+
+        paciente.RegistrarInteresse("drenagem linfática");
+
+        Assert.Equal(EtapaFunil.AgendamentoSolicitado, paciente.EtapaNoFunil);
+    }
+
+    [Fact]
+    public void InformarUrgencia_ValorValido_Guarda()
+    {
+        var paciente = NovoPaciente();
+
+        paciente.InformarUrgencia(Urgencia.Media);
+
+        Assert.Equal(Urgencia.Media, paciente.Urgencia);
+    }
+
+    [Fact]
+    public void InformarUrgencia_ValorDesconhecido_LancaArgumentOutOfRangeException()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => NovoPaciente().InformarUrgencia((Urgencia)99));
+    }
+
     private static Paciente NovoPaciente() => Paciente.Registrar("5563999990001", OrigemContato.WhatsApp, Agora);
 }

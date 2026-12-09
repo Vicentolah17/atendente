@@ -1,4 +1,5 @@
 using Atendente.Application.Agente;
+using Atendente.Application.Agente.Ferramentas;
 using Atendente.Application.Mensageria;
 using Atendente.Application.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +15,13 @@ public static class DependencyInjection
 
         // Os modelos de prompt são lidos uma vez; montar o prompt não guarda estado.
         services.AddSingleton<PromptBuilder>();
+
+        // Ferramentas do agente: scoped, porque leem o banco no escopo da clínica atual.
+        services.AddScoped<IFerramentaDoAgente, BuscarProcedimentos>();
+        services.AddScoped<IFerramentaDoAgente, ConsultarHorarios>();
+        services.AddScoped<IFerramentaDoAgente, ConsultarInformacoesClinica>();
+        services.AddScoped<IFerramentaDoAgente, AtualizarDadosPaciente>();
+        services.AddScoped<LoopDeFerramentas>();
 
         // Um por escopo: requisição ou mensagem do worker.
         services.AddScoped<ITenantContext, TenantContext>();

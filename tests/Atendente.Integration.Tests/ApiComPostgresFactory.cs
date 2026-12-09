@@ -15,7 +15,11 @@ namespace Atendente.Integration.Tests;
 /// </summary>
 public sealed class ApiComPostgresFactory : ApiFactory, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18").Build();
+    // Cada teste com banco próprio deixa conexões ociosas no pool do Npgsql (um pool por banco).
+    // O padrão do Postgres, 100 conexões, acaba antes dos testes.
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18")
+        .WithCommand("-c", "max_connections=500")
+        .Build();
 
     protected override string ConnectionStringPostgres => _postgres.GetConnectionString();
 

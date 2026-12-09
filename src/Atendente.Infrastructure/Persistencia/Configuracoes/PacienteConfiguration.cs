@@ -20,6 +20,8 @@ internal sealed class PacienteConfiguration : IEntityTypeConfiguration<Paciente>
         builder.Property(p => p.Nome).HasMaxLength(Paciente.TamanhoMaximoNome);
         builder.Property(p => p.Origem).HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.EtapaNoFunil).HasConversion<string>().HasMaxLength(30);
+        builder.Property(p => p.Interesse).HasMaxLength(Paciente.TamanhoMaximoInteresse);
+        builder.Property(p => p.Urgencia).HasConversion<string>().HasMaxLength(10);
 
         // Cada mensagem recebida procura o paciente pelo telefone. O mesmo telefone pode ser
         // paciente de outra clínica, mas nunca aparece duas vezes na mesma.

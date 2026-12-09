@@ -145,6 +145,37 @@ public class ClinicaTests
     }
 
     [Fact]
+    public void InformarConvenios_TextoComEspacos_GuardaSemOsEspacos()
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        clinica.InformarConvenios("  Só particular. ");
+
+        Assert.Equal("Só particular.", clinica.Convenios);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void InformarConvenios_Vazio_VoltaParaNaoInformado(string? convenios)
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+        clinica.InformarConvenios("Só particular.");
+
+        clinica.InformarConvenios(convenios);
+
+        Assert.Null(clinica.Convenios);
+    }
+
+    [Fact]
+    public void InformarConvenios_MaiorQueOLimite_LancaArgumentOutOfRangeException()
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => clinica.InformarConvenios(new string('a', Clinica.TamanhoMaximoConvenios + 1)));
+    }
+
+    [Fact]
     public void NumeroWhatsApp_FicaForaDoFiltroDeTenant_NaoImplementaIPertenceAClinica()
     {
         Assert.False(typeof(IPertenceAClinica).IsAssignableFrom(typeof(NumeroWhatsApp)));

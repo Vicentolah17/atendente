@@ -48,5 +48,11 @@ public enum MotivoParada
 /// <param name="CacheEscrita">Tokens de entrada gravados no cache de prompt (um pouco mais caros).</param>
 public sealed record UsoDeTokens(long Entrada, long Saida, long CacheLeitura = 0, long CacheEscrita = 0)
 {
+    public static readonly UsoDeTokens Zero = new(0, 0);
+
     public long TotalEntrada => Entrada + CacheLeitura + CacheEscrita;
+
+    /// <summary>Soma o uso de várias chamadas, como as rodadas do loop de ferramentas.</summary>
+    public static UsoDeTokens operator +(UsoDeTokens a, UsoDeTokens b) =>
+        new(a.Entrada + b.Entrada, a.Saida + b.Saida, a.CacheLeitura + b.CacheLeitura, a.CacheEscrita + b.CacheEscrita);
 }

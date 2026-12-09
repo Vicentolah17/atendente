@@ -156,10 +156,10 @@ Nome e tom do agente, regras específicas, procedimentos, valores, horários, en
 
 | Entidade | Campos principais |
 |---|---|
-| `Clinica` (tenant) | Nome, nicho, status, fuso horário, endereço. `NumeroWhatsApp` (`phone_number_id`, `waba_id`, token criptografado). `NumeroRecepcao` (destino do handoff). `ConfiguracaoAgente` (nome do agente, tom, regras extras, modelo de IA, limites). |
+| `Clinica` (tenant) | Nome, nicho, status, fuso horário, endereço, convênios. `NumeroWhatsApp` (`phone_number_id`, `waba_id`, token criptografado). `NumeroRecepcao` (destino do handoff). `ConfiguracaoAgente` (nome do agente, tom, regras extras, modelo de IA, limites). |
 | `Procedimento` | Nome, descrição, tipo de preço (fixo, a partir de, sob avaliação), valor, duração, ativo. |
 | `HorarioFuncionamento` | Dia da semana, abertura, fechamento. |
-| `Paciente` | Telefone (`wa_id`), nome, origem do contato, data do primeiro contato, aceite do aviso de privacidade, etapa do funil. |
+| `Paciente` | Telefone (`wa_id`), nome, origem do contato, data do primeiro contato, aceite do aviso de privacidade, etapa do funil, interesse, urgência (baixa, média, alta). |
 | `Conversa` | Paciente, estado, janela de 24h aberta até, resumo da conversa, transferida para humano em. |
 | `Mensagem` | Conversa, direção (entrada ou saída), tipo, conteúdo, `wamid` (id da Meta), status de entrega, tokens usados, criada em. |
 | `SolicitacaoAgendamento` | Paciente, procedimento, preferência de data e período, observação, status (Pendente, Confirmada, Cancelada). |
@@ -273,6 +273,15 @@ Na montagem (`PromptBuilder`, na Application), as camadas entram do que nunca mu
 - `atualizar_dados_paciente(nome, interesse, urgencia)`
 - `solicitar_agendamento(procedimento, data_preferida, periodo, observacao)`
 - `transferir_para_humano(motivo, resumo)`
+
+Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
+
+- A cada pedido de ferramenta, o loop executa, devolve o resultado e chama a IA de novo, até a resposta final. São no máximo 6 chamadas por atendimento; passar disso é falha definitiva da IA.
+- A IA só vê as ferramentas que o loop sabe executar. Nome desconhecido ou entrada inválida voltam para ela como erro, para corrigir o pedido; qualquer outra falha sobe para o worker.
+- As ferramentas de leitura consultam o banco pelo filtro de clínica, então só enxergam dados da clínica atual. Nenhuma ferramenta apaga dados.
+- Os preços saem já escritos para o paciente ("R$ 150,00", "a partir de R$ 250,00", "sob avaliação"). Sem resultado, a ferramenta diz para não inventar.
+- `atualizar_dados_paciente` altera só o paciente da conversa. A gravação acontece no fim do atendimento, junto com a resposta. Com nome e interesse conhecidos, o paciente passa para a etapa Qualificado do funil.
+- O log registra o nome da ferramenta e o tempo, nunca a entrada nem o resultado.
 
 ### Handoff no MVP
 

@@ -13,6 +13,8 @@ public sealed class Paciente : IPertenceAClinica
 
     public const int TamanhoMaximoNome = 150;
 
+    public const int TamanhoMaximoInteresse = 200;
+
     public Guid Id { get; private set; }
 
     /// <summary>Preenchida na gravação com a clínica do escopo (veja IPertenceAClinica).</summary>
@@ -32,6 +34,12 @@ public sealed class Paciente : IPertenceAClinica
     public DateTimeOffset? AvisoDePrivacidadeAceitoEm { get; private set; }
 
     public EtapaFunil EtapaNoFunil { get; private set; }
+
+    /// <summary>O que o paciente procura, como "limpeza de pele". Registrado pelo agente na conversa.</summary>
+    public string? Interesse { get; private set; }
+
+    /// <summary>Com que pressa o paciente quer ser atendido. Vazio enquanto o agente não percebeu.</summary>
+    public Urgencia? Urgencia { get; private set; }
 
     public bool AceitouAvisoDePrivacidade => AvisoDePrivacidadeAceitoEm is not null;
 
@@ -75,6 +83,27 @@ public sealed class Paciente : IPertenceAClinica
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limpo.Length, TamanhoMaximoNome, nameof(nome));
 
         Nome = limpo;
+        QualificarSeCompleto();
+    }
+
+    public void RegistrarInteresse(string interesse)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(interesse);
+        var limpo = interesse.Trim();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limpo.Length, TamanhoMaximoInteresse, nameof(interesse));
+
+        Interesse = limpo;
+        QualificarSeCompleto();
+    }
+
+    public void InformarUrgencia(Urgencia urgencia)
+    {
+        if (!Enum.IsDefined(urgencia))
+        {
+            throw new ArgumentOutOfRangeException(nameof(urgencia), urgencia, "Urgência desconhecida.");
+        }
+
+        Urgencia = urgencia;
     }
 
     /// <summary>Guarda o momento do primeiro aceite. Aceites repetidos não mudam a data.</summary>
@@ -109,5 +138,14 @@ public sealed class Paciente : IPertenceAClinica
 
         EtapaNoFunil = etapa;
         return true;
+    }
+
+    // Qualificado: o agente já sabe quem é e o que procura.
+    private void QualificarSeCompleto()
+    {
+        if (Nome is not null && Interesse is not null)
+        {
+            AvancarNoFunil(EtapaFunil.Qualificado);
+        }
     }
 }

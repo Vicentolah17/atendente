@@ -1,17 +1,21 @@
+using Atendente.Application.Tenancy;
 using Atendente.Domain.Clinicas;
 using Atendente.Infrastructure.WhatsApp;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Atendente.Infrastructure.Persistencia.Seed;
 
 /// <summary>
-/// Cria duas clínicas fictícias para desenvolver e testar à mão: uma de estética e uma de fisioterapia.
+/// Cria duas clínicas fictícias para desenvolver e testar à mão: uma de estética e uma de fisioterapia,
+/// cada uma com agente, procedimentos, preços e horários. Todos os valores são inventados.
 /// Roda só no ambiente Development e pode rodar a cada início: o que já existe não é duplicado.
 /// </summary>
 public sealed class SeedDeDesenvolvimento(
     AppDbContext contexto,
+    IServiceScopeFactory escopos,
     ProtetorDeToken protetor,
     IOptions<SeedOptions> opcoes,
     TimeProvider relogio,
@@ -30,6 +34,11 @@ public sealed class SeedDeDesenvolvimento(
     private const string EnderecoFicticio = "Endereço fictício, Palmas-TO";
 
     // O domínio .example é reservado para exemplos: o link nunca leva a lugar nenhum de verdade.
+    public const string ConveniosDaEstetica = "Não atende convênios: só particular.";
+
+    // Nomes de convênio inventados: o repositório não cita empresas reais.
+    public const string ConveniosDaFisioterapia = "Plano Saúde Fictício e Convênio Exemplo. Outros planos: só particular.";
+
     public static readonly ConfiguracaoAgente AgenteDaEstetica = ConfiguracaoAgente.Criar(
         nomeDoAgente: "Lia",
         tom: "Acolhedor e leve, com no máximo um emoji por mensagem.",
@@ -51,6 +60,8 @@ public sealed class SeedDeDesenvolvimento(
 
         GarantirAgente(estetica, AgenteDaEstetica);
         GarantirAgente(fisioterapia, AgenteDaFisioterapia);
+        GarantirConvenios(estetica, ConveniosDaEstetica);
+        GarantirConvenios(fisioterapia, ConveniosDaFisioterapia);
 
         if (numeroDeTeste is not null)
         {
@@ -58,6 +69,77 @@ public sealed class SeedDeDesenvolvimento(
         }
 
         await contexto.SaveChangesAsync(cancellationToken);
+
+        await GarantirCatalogoAsync(estetica, ProcedimentosDaEstetica, HorariosDaEstetica, cancellationToken);
+        await GarantirCatalogoAsync(fisioterapia, ProcedimentosDaFisioterapia, HorariosDaFisioterapia, cancellationToken);
+    }
+
+    // Procedimentos e horários pertencem à clínica: cada uma é gravada num escopo com o tenant dela,
+    // como numa requisição de verdade. O catálogo só entra se a clínica ainda não tiver nenhum.
+    private async Task GarantirCatalogoAsync(
+        Clinica clinica,
+        Func<IEnumerable<Procedimento>> procedimentos,
+        Func<IEnumerable<HorarioFuncionamento>> horarios,
+        CancellationToken cancellationToken)
+    {
+        await using var escopo = escopos.CreateAsyncScope();
+        escopo.ServiceProvider.GetRequiredService<ITenantContext>().Definir(clinica.Id);
+        var daClinica = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        if (!await daClinica.Procedimentos.AnyAsync(cancellationToken))
+        {
+            daClinica.Procedimentos.AddRange(procedimentos());
+            logger.LogInformation("Seed: procedimentos fictícios criados na clínica {Nome}", clinica.Nome);
+        }
+
+        if (!await daClinica.HorariosFuncionamento.AnyAsync(cancellationToken))
+        {
+            daClinica.HorariosFuncionamento.AddRange(horarios());
+            logger.LogInformation("Seed: horários fictícios criados na clínica {Nome}", clinica.Nome);
+        }
+
+        await daClinica.SaveChangesAsync(cancellationToken);
+    }
+
+    private static IEnumerable<Procedimento> ProcedimentosDaEstetica() =>
+    [
+        Procedimento.Criar("Avaliação estética", "Conversa com a profissional e análise da pele para indicar o tratamento.", Preco.Fixo(80m), 30),
+        Procedimento.Criar("Limpeza de pele", "Limpeza profunda com extração e máscara calmante.", Preco.Fixo(150m), 60),
+        Procedimento.Criar("Peeling químico", "Renovação da pele; o valor muda com o tipo de ácido.", Preco.APartirDe(250m), 45),
+        Procedimento.Criar("Drenagem linfática", "Massagem para reduzir inchaço e retenção de líquido.", Preco.Fixo(120m), 50),
+        Procedimento.Criar("Preenchimento labial", "Definido na avaliação, conforme a quantidade de produto.", Preco.SobAvaliacao(), 60),
+    ];
+
+    private static IEnumerable<HorarioFuncionamento> HorariosDaEstetica() =>
+    [
+        .. DiasUteis().SelectMany(dia => new[]
+        {
+            HorarioFuncionamento.Criar(dia, new TimeOnly(8, 0), new TimeOnly(12, 0)),
+            HorarioFuncionamento.Criar(dia, new TimeOnly(13, 30), new TimeOnly(18, 0)),
+        }),
+        HorarioFuncionamento.Criar(DayOfWeek.Saturday, new TimeOnly(8, 0), new TimeOnly(12, 0)),
+    ];
+
+    private static IEnumerable<Procedimento> ProcedimentosDaFisioterapia() =>
+    [
+        Procedimento.Criar("Avaliação fisioterapêutica", "Primeira consulta, com exame físico e plano de tratamento.", Preco.Fixo(150m), 50),
+        Procedimento.Criar("Sessão de fisioterapia ortopédica", "Tratamento de dores e lesões de músculos e articulações.", Preco.Fixo(110m), 50),
+        Procedimento.Criar("Pilates clínico", "Aulas individuais ou em dupla; o valor muda com a frequência semanal.", Preco.APartirDe(90m), 50),
+        Procedimento.Criar("RPG", "Reeducação postural global; o plano é definido na avaliação.", Preco.SobAvaliacao(), 60),
+    ];
+
+    private static IEnumerable<HorarioFuncionamento> HorariosDaFisioterapia() =>
+        DiasUteis().Select(dia => HorarioFuncionamento.Criar(dia, new TimeOnly(7, 0), new TimeOnly(19, 0)));
+
+    private static DayOfWeek[] DiasUteis() =>
+        [DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
+
+    private void GarantirConvenios(Clinica clinica, string convenios)
+    {
+        if (clinica.Convenios is null)
+        {
+            clinica.InformarConvenios(convenios);
+        }
     }
 
     private async Task<Clinica> GarantirClinicaAsync(
