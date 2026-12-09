@@ -21,6 +21,13 @@ internal sealed class ConversaConfiguration : IEntityTypeConfiguration<Conversa>
         // Se duas mensagens do mesmo paciente novo forem processadas juntas, o banco recusa a segunda conversa.
         builder.HasIndex(c => c.PacienteId).IsUnique();
 
+        builder.HasMany(c => c.Transicoes)
+            .WithOne()
+            .HasForeignKey(t => t.ConversaId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Navigation(c => c.Transicoes).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.Property(c => c.Estado).HasConversion<string>().HasMaxLength(30);
         builder.Property(c => c.Resumo).HasMaxLength(Conversa.TamanhoMaximoResumo);
 

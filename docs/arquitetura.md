@@ -183,9 +183,14 @@ Nome e tom do agente, regras específicas, procedimentos, valores, horários, en
 | Nova | EmAtendimento | Primeira mensagem do paciente. |
 | EmAtendimento | AgendamentoSolicitado | O agente registrou pedido de agendamento. |
 | EmAtendimento | AguardandoHumano | Gatilho de handoff. |
+| AgendamentoSolicitado | AguardandoHumano | Gatilho de handoff depois do pedido de agendamento. |
 | AguardandoHumano | EmAtendimento | A recepção encerra o atendimento ou passa o tempo limite configurado. |
 | Qualquer estado | Encerrada | Sem mensagem por 24 horas. |
 | Encerrada | EmAtendimento | O paciente volta a escrever. |
+
+Em AgendamentoSolicitado o agente continua respondendo, como em EmAtendimento. Um novo pedido de agendamento mantém o estado.
+
+A tabela fica no código em `MaquinaDeEstadosDaConversa`. A `Conversa` só muda de estado pelos próprios métodos, que conferem a tabela e gravam cada transição em `transicoes_conversa` (de, para, motivo, detalhe e data).
 
 ### Regras
 

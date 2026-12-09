@@ -130,6 +130,59 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.ToTable("pacientes", (string)null);
                 });
 
+            modelBuilder.Entity("Atendente.Domain.Atendimento.TransicaoConversa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClinicaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<Guid>("ConversaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversa_id");
+
+                    b.Property<string>("De")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("de");
+
+                    b.Property<string>("Detalhe")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("detalhe");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("motivo");
+
+                    b.Property<DateTimeOffset>("OcorreuEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocorreu_em");
+
+                    b.Property<string>("Para")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("para");
+
+                    b.HasKey("Id")
+                        .HasName("pk_transicoes_conversa");
+
+                    b.HasIndex("ClinicaId")
+                        .HasDatabaseName("ix_transicoes_conversa_clinica_id");
+
+                    b.HasIndex("ConversaId", "OcorreuEm")
+                        .HasDatabaseName("ix_transicoes_conversa_conversa_id_ocorreu_em");
+
+                    b.ToTable("transicoes_conversa", (string)null);
+                });
+
             modelBuilder.Entity("Atendente.Domain.Clinicas.Clinica", b =>
                 {
                     b.Property<Guid>("Id")
@@ -479,6 +532,23 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasConstraintName("fk_pacientes_clinicas_clinica_id");
                 });
 
+            modelBuilder.Entity("Atendente.Domain.Atendimento.TransicaoConversa", b =>
+                {
+                    b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_transicoes_conversa_clinicas_clinica_id");
+
+                    b.HasOne("Atendente.Domain.Atendimento.Conversa", null)
+                        .WithMany("Transicoes")
+                        .HasForeignKey("ConversaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_transicoes_conversa_conversas_conversa_id");
+                });
+
             modelBuilder.Entity("Atendente.Domain.Clinicas.HorarioFuncionamento", b =>
                 {
                     b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
@@ -533,6 +603,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_mensagens_entrada_clinicas_clinica_id");
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Atendimento.Conversa", b =>
+                {
+                    b.Navigation("Transicoes");
                 });
 
             modelBuilder.Entity("Atendente.Domain.Clinicas.Clinica", b =>

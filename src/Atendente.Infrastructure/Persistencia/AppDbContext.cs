@@ -28,6 +28,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
     public DbSet<Conversa> Conversas => Set<Conversa>();
 
+    public DbSet<TransicaoConversa> TransicoesConversa => Set<TransicaoConversa>();
+
     public ITenantContext Tenant => tenant;
 
     public Guid ClinicaIdAtual => tenant.ClinicaId;

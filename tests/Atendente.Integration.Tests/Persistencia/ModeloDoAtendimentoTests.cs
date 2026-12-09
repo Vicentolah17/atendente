@@ -104,7 +104,7 @@ public class ModeloDoAtendimentoTests(ApiComPostgresFactory postgres)
 
         var conversaLida = await contexto.Conversas.SingleAsync(c => c.PacienteId == pacienteLido.Id, Cancelamento);
         Assert.Equal(fila.ClinicaId, conversaLida.ClinicaId);
-        Assert.Equal(EstadoConversa.Nova, conversaLida.Estado);
+        Assert.Equal(EstadoConversa.EmAtendimento, conversaLida.Estado);
         Assert.Equal(Agora.AddHours(24), conversaLida.JanelaAbertaAte);
         Assert.Equal("Quer saber o valor da limpeza de pele.", conversaLida.Resumo);
 
@@ -193,6 +193,78 @@ public class ModeloDoAtendimentoTests(ApiComPostgresFactory postgres)
 
         Assert.Empty(await Ler(fila, fila.ClinicaId, contexto => contexto.Procedimentos.ToListAsync(Cancelamento)));
         Assert.Empty(await Ler(fila, fila.ClinicaId, contexto => contexto.HorariosFuncionamento.ToListAsync(Cancelamento)));
+    }
+
+    [Fact]
+    public async Task Conversa_TransicoesDeUmaConversaLidaDoBanco_SaoGravadasEmOrdem()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+        var paciente = NovoPaciente();
+        var conversa = Conversa.Iniciar(paciente, Agora);
+        conversa.RegistrarMensagemDoPaciente(Agora);
+        await Gravar(fila, fila.ClinicaId, contexto =>
+        {
+            contexto.Pacientes.Add(paciente);
+            contexto.Conversas.Add(conversa);
+        });
+
+        // Como o worker fará: lê a conversa sem o histórico, muda o estado e grava.
+        await using (var escopo = fila.CriarEscopoDaClinica())
+        {
+            var contexto = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+            var lida = await contexto.Conversas.SingleAsync(Cancelamento);
+            lida.TransferirParaHumano("Paciente pediu para falar com uma pessoa.", Agora.AddMinutes(3));
+            await contexto.SaveChangesAsync(Cancelamento);
+        }
+
+        var comHistorico = await Ler(fila, fila.ClinicaId, contexto =>
+            contexto.Conversas.Include(c => c.Transicoes.OrderBy(t => t.OcorreuEm)).SingleAsync(Cancelamento));
+
+        Assert.Equal(EstadoConversa.AguardandoHumano, comHistorico.Estado);
+        Assert.Equal(Agora.AddMinutes(3), comHistorico.TransferidaParaHumanoEm);
+        Assert.Collection(
+            comHistorico.Transicoes,
+            primeira =>
+            {
+                Assert.Equal(fila.ClinicaId, primeira.ClinicaId);
+                Assert.Equal(MotivoTransicao.PrimeiraMensagem, primeira.Motivo);
+            },
+            segunda =>
+            {
+                Assert.Equal(EstadoConversa.EmAtendimento, segunda.De);
+                Assert.Equal(EstadoConversa.AguardandoHumano, segunda.Para);
+                Assert.Equal(MotivoTransicao.TransferenciaParaHumano, segunda.Motivo);
+                Assert.Equal("Paciente pediu para falar com uma pessoa.", segunda.Detalhe);
+                Assert.Equal(Agora.AddMinutes(3), segunda.OcorreuEm);
+            });
+    }
+
+    [Fact]
+    public async Task Conversa_DuasGravacoesSobreOMesmoEstado_ASegundaRecebeConflito()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+        var paciente = NovoPaciente();
+        var conversa = Conversa.Iniciar(paciente, Agora);
+        conversa.RegistrarMensagemDoPaciente(Agora);
+        await Gravar(fila, fila.ClinicaId, contexto =>
+        {
+            contexto.Pacientes.Add(paciente);
+            contexto.Conversas.Add(conversa);
+        });
+
+        await using var escopoDoWorker = fila.CriarEscopoDaClinica();
+        await using var escopoDaRotina = fila.CriarEscopoDaClinica();
+        var contextoDoWorker = escopoDoWorker.ServiceProvider.GetRequiredService<AppDbContext>();
+        var contextoDaRotina = escopoDaRotina.ServiceProvider.GetRequiredService<AppDbContext>();
+        var doWorker = await contextoDoWorker.Conversas.SingleAsync(Cancelamento);
+        var daRotina = await contextoDaRotina.Conversas.SingleAsync(Cancelamento);
+
+        doWorker.TransferirParaHumano("Reclamação.", Agora.AddMinutes(1));
+        await contextoDoWorker.SaveChangesAsync(Cancelamento);
+
+        // A rotina leu EmAtendimento antes da transferência: gravar por cima apagaria o handoff.
+        daRotina.EncerrarPorInatividade(Agora.AddDays(1));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => contextoDaRotina.SaveChangesAsync(Cancelamento));
     }
 
     private static Paciente NovoPaciente() => Paciente.Registrar("5563999990001", OrigemContato.WhatsApp, Agora);

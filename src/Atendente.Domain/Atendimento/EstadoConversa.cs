@@ -1,7 +1,7 @@
 namespace Atendente.Domain.Atendimento;
 
 /// <summary>
-/// Estados da conversa (seção 7 da arquitetura). As transições entre eles chegam com a máquina de estados.
+/// Estados da conversa (seção 7 da arquitetura). As transições permitidas estão em <see cref="MaquinaDeEstadosDaConversa"/>.
 /// </summary>
 public enum EstadoConversa
 {

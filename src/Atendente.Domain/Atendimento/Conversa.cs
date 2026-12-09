@@ -16,6 +16,8 @@ public sealed class Conversa : IPertenceAClinica
     /// </summary>
     public static readonly TimeSpan DuracaoDaJanela = TimeSpan.FromHours(24);
 
+    private readonly List<TransicaoConversa> _transicoes = [];
+
     public Guid Id { get; private set; }
 
     /// <summary>Preenchida na gravação com a clínica do escopo (veja IPertenceAClinica).</summary>
@@ -34,6 +36,12 @@ public sealed class Conversa : IPertenceAClinica
     public DateTimeOffset? TransferidaParaHumanoEm { get; private set; }
 
     public DateTimeOffset IniciadaEm { get; private set; }
+
+    /// <summary>
+    /// Histórico de mudanças de estado. Ao ler do banco, só vem preenchido se for carregado junto;
+    /// as transições novas entram aqui e são gravadas com a conversa.
+    /// </summary>
+    public IReadOnlyList<TransicaoConversa> Transicoes => _transicoes;
 
     // Usado pelo EF Core ao ler do banco.
     private Conversa()
@@ -63,6 +71,8 @@ public sealed class Conversa : IPertenceAClinica
     /// <summary>
     /// Toda mensagem do paciente reabre a janela de 24 horas, contada a partir do momento em que ele escreveu.
     /// Mensagens processadas fora de ordem não encurtam a janela.
+    /// A primeira mensagem, ou a volta numa conversa encerrada, põe o agente para atender.
+    /// Nos outros estados a conversa continua onde está (em AguardandoHumano, a equipe segue com ela).
     /// </summary>
     public void RegistrarMensagemDoPaciente(DateTimeOffset enviadaEm)
     {
@@ -72,9 +82,56 @@ public sealed class Conversa : IPertenceAClinica
         {
             JanelaAbertaAte = fim;
         }
+
+        if (Estado == EstadoConversa.Nova)
+        {
+            IrPara(EstadoConversa.EmAtendimento, MotivoTransicao.PrimeiraMensagem, enviadaEm);
+        }
+        else if (Estado == EstadoConversa.Encerrada)
+        {
+            IrPara(EstadoConversa.EmAtendimento, MotivoTransicao.PacienteVoltou, enviadaEm);
+        }
     }
 
     public bool JanelaAberta(DateTimeOffset agora) => JanelaAbertaAte > agora;
+
+    /// <summary>
+    /// O agente registrou um pedido de agendamento. Um segundo pedido na mesma conversa
+    /// mantém o estado: o pedido em si fica registrado à parte.
+    /// </summary>
+    /// <returns>true se o estado mudou.</returns>
+    public bool RegistrarPedidoDeAgendamento(DateTimeOffset agora)
+    {
+        if (Estado == EstadoConversa.AgendamentoSolicitado)
+        {
+            return false;
+        }
+
+        IrPara(EstadoConversa.AgendamentoSolicitado, MotivoTransicao.PedidoDeAgendamento, agora);
+        return true;
+    }
+
+    /// <summary>Passa a conversa para a equipe. A partir daqui o agente fica em silêncio.</summary>
+    /// <param name="motivo">Por que o agente transferiu, como "paciente pediu para falar com uma pessoa".</param>
+    public void TransferirParaHumano(string motivo, DateTimeOffset agora)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(motivo);
+
+        IrPara(EstadoConversa.AguardandoHumano, MotivoTransicao.TransferenciaParaHumano, agora, motivo);
+        TransferidaParaHumanoEm = agora.ToUniversalTime();
+    }
+
+    /// <summary>A recepção terminou o atendimento: o agente volta a responder.</summary>
+    public void DevolverAoAgentePelaRecepcao(DateTimeOffset agora) =>
+        IrPara(EstadoConversa.EmAtendimento, MotivoTransicao.RecepcaoEncerrou, agora);
+
+    /// <summary>Ninguém da equipe assumiu dentro do tempo limite: o agente volta a responder.</summary>
+    public void DevolverAoAgentePorTempoLimite(DateTimeOffset agora) =>
+        IrPara(EstadoConversa.EmAtendimento, MotivoTransicao.TempoLimiteDoHandoff, agora);
+
+    /// <summary>Ninguém escreveu por 24 horas. Se o paciente voltar, a conversa reabre.</summary>
+    public void EncerrarPorInatividade(DateTimeOffset agora) =>
+        IrPara(EstadoConversa.Encerrada, MotivoTransicao.Inatividade, agora);
 
     public void AtualizarResumo(string resumo)
     {
@@ -83,5 +140,17 @@ public sealed class Conversa : IPertenceAClinica
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limpo.Length, TamanhoMaximoResumo, nameof(resumo));
 
         Resumo = limpo;
+    }
+
+    /// <summary>Único caminho para mudar o estado: confere a máquina de estados e registra a transição.</summary>
+    private void IrPara(EstadoConversa para, MotivoTransicao motivo, DateTimeOffset quando, string? detalhe = null)
+    {
+        if (!MaquinaDeEstadosDaConversa.Permite(Estado, motivo, para))
+        {
+            throw new TransicaoInvalidaException(Estado, para, motivo);
+        }
+
+        _transicoes.Add(TransicaoConversa.Criar(this, para, motivo, detalhe, quando));
+        Estado = para;
     }
 }
