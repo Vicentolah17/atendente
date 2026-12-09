@@ -29,12 +29,28 @@ public sealed class SeedDeDesenvolvimento(
 
     private const string EnderecoFicticio = "Endereço fictício, Palmas-TO";
 
+    // O domínio .example é reservado para exemplos: o link nunca leva a lugar nenhum de verdade.
+    public static readonly ConfiguracaoAgente AgenteDaEstetica = ConfiguracaoAgente.Criar(
+        nomeDoAgente: "Lia",
+        tom: "Acolhedor e leve, com no máximo um emoji por mensagem.",
+        regrasExtras: "Avaliação facial é sempre presencial antes de qualquer procedimento injetável.",
+        linkDoAvisoDePrivacidade: "https://estetica-ficticia.example/privacidade");
+
+    public static readonly ConfiguracaoAgente AgenteDaFisioterapia = ConfiguracaoAgente.Criar(
+        nomeDoAgente: "Davi",
+        tom: "Profissional e direto, sem emojis.",
+        regrasExtras: "Quem vem por indicação médica deve trazer o pedido do médico na primeira sessão.",
+        linkDoAvisoDePrivacidade: "https://fisioterapia-ficticia.example/privacidade");
+
     public async Task ExecutarAsync(CancellationToken cancellationToken)
     {
         var numeroDeTeste = LerNumeroDeTeste();
 
         var estetica = await GarantirClinicaAsync(NomeEstetica, "Estética", PhoneNumberIdFicticioEstetica, cancellationToken);
-        await GarantirClinicaAsync(NomeFisioterapia, "Fisioterapia", PhoneNumberIdFicticioFisioterapia, cancellationToken);
+        var fisioterapia = await GarantirClinicaAsync(NomeFisioterapia, "Fisioterapia", PhoneNumberIdFicticioFisioterapia, cancellationToken);
+
+        GarantirAgente(estetica, AgenteDaEstetica);
+        GarantirAgente(fisioterapia, AgenteDaFisioterapia);
 
         if (numeroDeTeste is not null)
         {
@@ -59,6 +75,16 @@ public sealed class SeedDeDesenvolvimento(
 
         logger.LogInformation("Seed: clínica {Nome} criada ({ClinicaId})", nome, clinica.Id);
         return clinica;
+    }
+
+    // Só preenche o que está vazio: uma configuração mudada à mão no banco não é sobrescrita.
+    private void GarantirAgente(Clinica clinica, ConfiguracaoAgente agente)
+    {
+        if (clinica.Agente == ConfiguracaoAgente.Padrao)
+        {
+            clinica.ConfigurarAgente(agente);
+            logger.LogInformation("Seed: agente {NomeDoAgente} configurado na clínica {Nome}", agente.NomeDoAgente, clinica.Nome);
+        }
     }
 
     private async Task GarantirNumeroDeTesteAsync(Clinica estetica, NumeroDeTeste numeroDeTeste, CancellationToken cancellationToken)

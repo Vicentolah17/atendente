@@ -222,6 +222,40 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
 
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "Agente", "Atendente.Domain.Clinicas.Clinica.Agente#ConfiguracaoAgente", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<string>("LinkDoAvisoDePrivacidade")
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("agente_link_aviso_privacidade");
+
+                            b1.Property<int?>("MaxTokens")
+                                .HasColumnType("integer")
+                                .HasColumnName("agente_max_tokens");
+
+                            b1.Property<string>("Modelo")
+                                .HasMaxLength(60)
+                                .HasColumnType("character varying(60)")
+                                .HasColumnName("agente_modelo");
+
+                            b1.Property<string>("NomeDoAgente")
+                                .HasMaxLength(60)
+                                .HasColumnType("character varying(60)")
+                                .HasColumnName("agente_nome");
+
+                            b1.Property<string>("RegrasExtras")
+                                .HasMaxLength(2000)
+                                .HasColumnType("character varying(2000)")
+                                .HasColumnName("agente_regras_extras");
+
+                            b1.Property<string>("Tom")
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("agente_tom");
+                        });
+
                     b.HasKey("Id")
                         .HasName("pk_clinicas");
 

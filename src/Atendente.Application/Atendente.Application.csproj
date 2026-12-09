@@ -6,6 +6,11 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
+  <!-- Os prompts ficam versionados em /prompts e entram no assembly: nada de caminho de arquivo em produção. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\prompts\*.md" LogicalName="Atendente.Prompts.%(Filename)%(Extension)" Link="Prompts\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Atendente.Domain\Atendente.Domain.csproj" />
   </ItemGroup>

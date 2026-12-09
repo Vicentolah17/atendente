@@ -242,6 +242,13 @@ A tabela fica no código em `MaquinaDeEstadosDaConversa`. A `Conversa` só muda 
 
 Os prompts ficam versionados em arquivos no repositório.
 
+Na montagem (`PromptBuilder`, na Application), as camadas entram do que nunca muda para o que muda a cada mensagem: base (`prompts/base.md`), exemplos (`prompts/exemplos.md`), clínica e contexto da conversa. O começo do prompt sai igual para todas as clínicas, o que deixa espaço para cache. Os dois arquivos entram no assembly como recursos embutidos, então o deploy não depende de caminho de arquivo.
+
+- A camada da clínica vem de `ConfiguracaoAgente`: nome do agente, tom, regras extras e link da política de privacidade. Os dados fixos são o nome e a área da clínica.
+- A camada do contexto traz a data e a hora no fuso da clínica, a situação da conversa, o nome do paciente, o resumo e, no primeiro contato, o texto do aviso de privacidade.
+- Textos que vêm de fora (nome dito pelo paciente, resumo, cadastro) têm `<` e `>` trocados, para não abrir nem fechar as tags do prompt.
+- Nos exemplos, todo dado que viria de uma ferramenta aparece entre colchetes, como `[valor]`. Nenhum preço de verdade entra no prompt, nem como exemplo.
+
 ### Origem dos dados da clínica
 
 - Procedimentos, valores, horários, endereço, convênios e regras são levantados em reunião com a clínica e entram no cadastro (banco de dados), nunca no texto do prompt.

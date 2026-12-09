@@ -48,6 +48,52 @@ public class SeedDeDesenvolvimentoTests(ApiComPostgresFactory postgres)
     }
 
     [Fact]
+    public async Task ExecutarAsync_BancoSemAsClinicas_ConfiguraOAgenteDeCadaUma()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await Executar(fila);
+
+        // Lidas do banco: confere também as colunas agente_* da tabela de clínicas.
+        var clinicas = await ClinicasDoSeed(fila);
+        Assert.Equal(SeedDeDesenvolvimento.AgenteDaEstetica, clinicas.Single(c => c.Nome == SeedDeDesenvolvimento.NomeEstetica).Agente);
+        Assert.Equal(SeedDeDesenvolvimento.AgenteDaFisioterapia, clinicas.Single(c => c.Nome == SeedDeDesenvolvimento.NomeFisioterapia).Agente);
+        Assert.Equal("Lia", SeedDeDesenvolvimento.AgenteDaEstetica.NomeDoAgente);
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_AgenteMudadoDepois_NaoSobrescreve()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+        await Executar(fila);
+        var mudado = ConfiguracaoAgente.Criar(nomeDoAgente: "Bia", modelo: "claude-sonnet-5-5", maxTokens: 2_000);
+        await using (var escopo = fila.Servicos.CreateAsyncScope())
+        {
+            var contexto = escopo.ServiceProvider.GetRequiredService<AppDbContext>();
+            var estetica = await contexto.Clinicas.SingleAsync(c => c.Nome == SeedDeDesenvolvimento.NomeEstetica, Cancelamento);
+            estetica.ConfigurarAgente(mudado);
+            await contexto.SaveChangesAsync(Cancelamento);
+        }
+
+        await Executar(fila);
+
+        var clinicas = await ClinicasDoSeed(fila);
+        Assert.Equal(mudado, clinicas.Single(c => c.Nome == SeedDeDesenvolvimento.NomeEstetica).Agente);
+    }
+
+    [Fact]
+    public async Task Clinica_SemAgenteConfigurado_VoltaDoBancoComOPadrao()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await using var escopo = fila.Servicos.CreateAsyncScope();
+        var clinica = await escopo.ServiceProvider.GetRequiredService<AppDbContext>().Clinicas
+            .SingleAsync(c => c.Id == fila.ClinicaId, Cancelamento);
+
+        Assert.Equal(ConfiguracaoAgente.Padrao, clinica.Agente);
+    }
+
+    [Fact]
     public async Task ExecutarAsync_DuasVezes_NaoDuplicaNada()
     {
         var fila = await FilaDeTeste.CriarAsync(postgres);

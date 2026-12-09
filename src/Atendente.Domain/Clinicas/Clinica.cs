@@ -31,6 +31,9 @@ public sealed class Clinica
 
     public DateTimeOffset CriadaEm { get; private set; }
 
+    /// <summary>Nome, tom, regras extras e modelo de IA do agente desta clínica.</summary>
+    public ConfiguracaoAgente Agente { get; private set; } = ConfiguracaoAgente.Padrao;
+
     /// <summary>Números do WhatsApp Business pelos quais a clínica atende.</summary>
     public IReadOnlyList<NumeroWhatsApp> NumerosWhatsApp => _numerosWhatsApp;
 
@@ -63,6 +66,12 @@ public sealed class Clinica
         Nicho = Validar(nicho, TamanhoMaximoNicho, nameof(nicho));
         FusoHorario = ValidarFusoHorario(fusoHorario);
         Endereco = string.IsNullOrWhiteSpace(endereco) ? null : Validar(endereco, TamanhoMaximoEndereco, nameof(endereco));
+    }
+
+    public void ConfigurarAgente(ConfiguracaoAgente configuracao)
+    {
+        ArgumentNullException.ThrowIfNull(configuracao);
+        Agente = configuracao;
     }
 
     public void Suspender() => Status = StatusClinica.Suspensa;

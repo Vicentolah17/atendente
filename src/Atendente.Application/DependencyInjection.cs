@@ -1,3 +1,4 @@
+using Atendente.Application.Agente;
 using Atendente.Application.Mensageria;
 using Atendente.Application.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,6 +11,9 @@ public static class DependencyInjection
     {
         services.AddScoped<IProcessarMensagemRecebida, ProcessarMensagemRecebida>();
         services.AddScoped<IAtualizarStatusMensagem, AtualizarStatusMensagem>();
+
+        // Os modelos de prompt são lidos uma vez; montar o prompt não guarda estado.
+        services.AddSingleton<PromptBuilder>();
 
         // Um por escopo: requisição ou mensagem do worker.
         services.AddScoped<ITenantContext, TenantContext>();

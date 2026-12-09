@@ -1,0 +1,110 @@
+namespace Atendente.Domain.Clinicas;
+
+/// <summary>
+/// Como o agente se apresenta e se comporta numa clínica: nome, tom, regras extras e o modelo de IA.
+/// Tudo é opcional: o que ficar vazio segue o prompt base e as configurações da plataforma.
+/// </summary>
+/// <remarks>
+/// Procedimentos, preços e horários não entram aqui: ficam no cadastro e o agente consulta
+/// pelas ferramentas.
+/// </remarks>
+public sealed record ConfiguracaoAgente
+{
+    public const int TamanhoMaximoNome = 60;
+    public const int TamanhoMaximoTom = 300;
+    public const int TamanhoMaximoRegrasExtras = 2_000;
+    public const int TamanhoMaximoModelo = 60;
+    public const int TamanhoMaximoLink = 300;
+    public const int MaxTokensPermitido = 128_000;
+
+    /// <summary>Sem nada configurado: o agente usa o prompt base e o modelo padrão.</summary>
+    public static readonly ConfiguracaoAgente Padrao = new(null, null, null, null, null, null);
+
+    /// <summary>Como o agente se chama, como "Lia". Vazio: ele se apresenta só como assistente virtual.</summary>
+    public string? NomeDoAgente { get; }
+
+    /// <summary>Tom de voz pedido pela clínica, como "acolhedor e próximo, sem gírias".</summary>
+    public string? Tom { get; }
+
+    /// <summary>Regras próprias da clínica, em texto livre, combinadas com ela em reunião.</summary>
+    public string? RegrasExtras { get; }
+
+    /// <summary>Modelo de IA da clínica. Vazio: usa o padrão da plataforma.</summary>
+    public string? Modelo { get; }
+
+    /// <summary>Limite de tokens por resposta da IA. Vazio: usa o padrão da plataforma.</summary>
+    public int? MaxTokens { get; }
+
+    /// <summary>Página com a política de privacidade da clínica, enviada no aviso do primeiro contato.</summary>
+    public string? LinkDoAvisoDePrivacidade { get; }
+
+    // Também usado pelo EF Core ao ler do banco.
+    private ConfiguracaoAgente(
+        string? nomeDoAgente,
+        string? tom,
+        string? regrasExtras,
+        string? modelo,
+        int? maxTokens,
+        string? linkDoAvisoDePrivacidade)
+    {
+        NomeDoAgente = nomeDoAgente;
+        Tom = tom;
+        RegrasExtras = regrasExtras;
+        Modelo = modelo;
+        MaxTokens = maxTokens;
+        LinkDoAvisoDePrivacidade = linkDoAvisoDePrivacidade;
+    }
+
+    public static ConfiguracaoAgente Criar(
+        string? nomeDoAgente = null,
+        string? tom = null,
+        string? regrasExtras = null,
+        string? modelo = null,
+        int? maxTokens = null,
+        string? linkDoAvisoDePrivacidade = null)
+    {
+        if (maxTokens is { } limite)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limite, nameof(maxTokens));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(limite, MaxTokensPermitido, nameof(maxTokens));
+        }
+
+        return new ConfiguracaoAgente(
+            Limpar(nomeDoAgente, TamanhoMaximoNome, nameof(nomeDoAgente)),
+            Limpar(tom, TamanhoMaximoTom, nameof(tom)),
+            Limpar(regrasExtras, TamanhoMaximoRegrasExtras, nameof(regrasExtras)),
+            Limpar(modelo, TamanhoMaximoModelo, nameof(modelo)),
+            maxTokens,
+            ValidarLink(linkDoAvisoDePrivacidade));
+    }
+
+    private static string? Limpar(string? valor, int tamanhoMaximo, string nomeDoCampo)
+    {
+        if (string.IsNullOrWhiteSpace(valor))
+        {
+            return null;
+        }
+
+        var limpo = valor.Trim();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limpo.Length, tamanhoMaximo, nomeDoCampo);
+
+        return limpo;
+    }
+
+    private static string? ValidarLink(string? link)
+    {
+        var limpo = Limpar(link, TamanhoMaximoLink, nameof(link));
+        if (limpo is null)
+        {
+            return null;
+        }
+
+        // O link vai para o paciente: só endereço completo e seguro.
+        if (!Uri.TryCreate(limpo, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new ArgumentException($"O link do aviso de privacidade deve ser um endereço https completo: {limpo}.", nameof(link));
+        }
+
+        return limpo;
+    }
+}
