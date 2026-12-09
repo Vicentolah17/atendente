@@ -1,0 +1,159 @@
+using Atendente.Domain.Clinicas;
+using Atendente.Infrastructure.Persistencia;
+using Atendente.Infrastructure.Persistencia.Seed;
+using Atendente.Infrastructure.WhatsApp;
+using Atendente.Infrastructure.WhatsApp.Webhook;
+using Atendente.Integration.Tests.Mensageria;
+using Atendente.Integration.Tests.WhatsApp;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace Atendente.Integration.Tests.Persistencia;
+
+// Cada teste usa um banco novo. O FilaDeTeste já traz a clínica de teste, que o seed não deve tocar.
+[Collection(ApiCollection.Nome)]
+public class SeedDeDesenvolvimentoTests(ApiComPostgresFactory postgres)
+{
+    private const string NumeroDeTeste = "555555555555555";
+    private const string WabaDeTeste = "666666666666666";
+
+    private static CancellationToken Cancelamento => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task ExecutarAsync_BancoSemAsClinicas_CriaEsteticaEFisioterapiaAtivas()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await Executar(fila);
+
+        var clinicas = await ClinicasDoSeed(fila);
+        Assert.Collection(
+            clinicas.OrderBy(c => c.Nome),
+            estetica =>
+            {
+                Assert.Equal(SeedDeDesenvolvimento.NomeEstetica, estetica.Nome);
+                Assert.Equal("Estética", estetica.Nicho);
+                Assert.True(estetica.EstaAtiva);
+                Assert.Equal(SeedDeDesenvolvimento.PhoneNumberIdFicticioEstetica, Assert.Single(estetica.NumerosWhatsApp).PhoneNumberId);
+            },
+            fisioterapia =>
+            {
+                Assert.Equal(SeedDeDesenvolvimento.NomeFisioterapia, fisioterapia.Nome);
+                Assert.Equal("Fisioterapia", fisioterapia.Nicho);
+                Assert.True(fisioterapia.EstaAtiva);
+                Assert.Equal(SeedDeDesenvolvimento.PhoneNumberIdFicticioFisioterapia, Assert.Single(fisioterapia.NumerosWhatsApp).PhoneNumberId);
+            });
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_DuasVezes_NaoDuplicaNada()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+        var numero = NumeroDeTesteCompleto("token-ficticio-1");
+
+        await Executar(fila, numero);
+        await Executar(fila, numero);
+
+        var clinicas = await ClinicasDoSeed(fila);
+        Assert.Equal(2, clinicas.Count);
+        Assert.Equal(3, clinicas.Sum(c => c.NumerosWhatsApp.Count));
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_ComNumeroDeTeste_WebhookDoNumeroChegaNaClinicaDeEstetica()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await Executar(fila, NumeroDeTesteCompleto("token-ficticio-1"));
+
+        await using var escopo = fila.Servicos.CreateAsyncScope();
+        var clinica = await escopo.ServiceProvider.GetRequiredService<ResolvedorDeClinica>().ResolverAsync(NumeroDeTeste, Cancelamento);
+        var estetica = (await ClinicasDoSeed(fila)).Single(c => c.Nome == SeedDeDesenvolvimento.NomeEstetica);
+        Assert.Equal(new ClinicaDoNumero(estetica.Id, Ativa: true), clinica);
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_ComNumeroDeTeste_GuardaOTokenCriptografado()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await Executar(fila, NumeroDeTesteCompleto("token-ficticio-1"));
+
+        var gravado = await TokenGravado(fila);
+        Assert.DoesNotContain("token-ficticio-1", gravado);
+        Assert.Equal("token-ficticio-1", fila.Servicos.GetRequiredService<ProtetorDeToken>().Revelar(gravado));
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_TokenDoNumeroDeTesteMudou_TrocaOToken()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+        await Executar(fila, NumeroDeTesteCompleto("token-que-venceu"));
+
+        await Executar(fila, NumeroDeTesteCompleto("token-novo"));
+
+        Assert.Equal("token-novo", fila.Servicos.GetRequiredService<ProtetorDeToken>().Revelar(await TokenGravado(fila)));
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_NumeroDeTesteSemToken_LancaENaoCriaNada()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+        var incompleto = new NumeroDeTesteOptions { PhoneNumberId = NumeroDeTeste, WabaId = WabaDeTeste };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Executar(fila, incompleto));
+
+        Assert.Empty(await ClinicasDoSeed(fila));
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_NumeroDeTesteJaEhDeOutraClinica_Lanca()
+    {
+        // O FilaDeTeste já ligou este número à clínica de teste dele.
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+        var numero = new NumeroDeTesteOptions
+        {
+            PhoneNumberId = WebhookDeTeste.PhoneNumberId,
+            WabaId = WabaDeTeste,
+            AccessToken = "token-ficticio-1",
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Executar(fila, numero));
+    }
+
+    private static async Task Executar(FilaDeTeste fila, NumeroDeTesteOptions? numeroDeTeste = null)
+    {
+        await using var escopo = fila.Servicos.CreateAsyncScope();
+        var seed = new SeedDeDesenvolvimento(
+            escopo.ServiceProvider.GetRequiredService<AppDbContext>(),
+            escopo.ServiceProvider.GetRequiredService<ProtetorDeToken>(),
+            Options.Create(new SeedOptions { NumeroDeTeste = numeroDeTeste }),
+            fila.Relogio,
+            NullLogger<SeedDeDesenvolvimento>.Instance);
+
+        await seed.ExecutarAsync(Cancelamento);
+    }
+
+    private static NumeroDeTesteOptions NumeroDeTesteCompleto(string token) =>
+        new() { PhoneNumberId = NumeroDeTeste, WabaId = WabaDeTeste, AccessToken = token };
+
+    private static async Task<List<Clinica>> ClinicasDoSeed(FilaDeTeste fila)
+    {
+        await using var escopo = fila.Servicos.CreateAsyncScope();
+        return await escopo.ServiceProvider.GetRequiredService<AppDbContext>().Clinicas
+            .Include(c => c.NumerosWhatsApp)
+            .Where(c => c.Id != fila.ClinicaId)
+            .ToListAsync(Cancelamento);
+    }
+
+    private static async Task<string> TokenGravado(FilaDeTeste fila)
+    {
+        await using var escopo = fila.Servicos.CreateAsyncScope();
+        return await escopo.ServiceProvider.GetRequiredService<AppDbContext>().NumerosWhatsApp
+            .Where(n => n.PhoneNumberId == NumeroDeTeste)
+            .Select(n => n.TokenCriptografado)
+            .SingleAsync(Cancelamento);
+    }
+}

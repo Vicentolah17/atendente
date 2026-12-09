@@ -83,6 +83,7 @@ Objetivo duplo:
 
 - Túnel HTTPS para o webhook (Dev Tunnels ou ngrok).
 - Número de teste fornecido pela própria Meta no app de desenvolvedor.
+- Seed só no ambiente Development: duas clínicas fictícias (estética e fisioterapia), criadas ao subir a Api sem duplicar nada. O número de teste da Meta, se estiver nos user-secrets (`Seed:NumeroDeTeste`), fica ligado à clínica de estética.
 
 ## 4. Arquitetura em camadas
 

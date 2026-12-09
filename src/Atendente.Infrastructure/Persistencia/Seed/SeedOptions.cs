@@ -1,0 +1,22 @@
+namespace Atendente.Infrastructure.Persistencia.Seed;
+
+/// <summary>Configuração do seed de desenvolvimento. Toda a seção "Seed" é opcional.</summary>
+public sealed class SeedOptions
+{
+    public const string Secao = "Seed";
+
+    /// <summary>
+    /// Número de teste da Meta, ligado à clínica de estética para o eco funcionar no celular.
+    /// Vem dos user-secrets; sem ele, as clínicas ficam só com números fictícios, que não enviam nada.
+    /// </summary>
+    public NumeroDeTesteOptions? NumeroDeTeste { get; init; }
+}
+
+public sealed class NumeroDeTesteOptions
+{
+    public string? PhoneNumberId { get; init; }
+
+    public string? WabaId { get; init; }
+
+    public string? AccessToken { get; init; }
+}

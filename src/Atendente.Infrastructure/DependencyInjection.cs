@@ -2,6 +2,7 @@ using Atendente.Application.Persistencia;
 using Atendente.Application.WhatsApp;
 using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.Persistencia;
+using Atendente.Infrastructure.Persistencia.Seed;
 using Atendente.Infrastructure.Persistencia.Tenancy;
 using Atendente.Infrastructure.WhatsApp;
 using Atendente.Infrastructure.WhatsApp.CloudApi;
@@ -31,6 +32,10 @@ public static class DependencyInjection
             .AddInterceptors(new IsolamentoPorClinicaInterceptor()));
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
         services.AddScoped<FilaDeEntrada>();
+
+        // Só a Api, no ambiente Development, chama o seed. A seção "Seed" é opcional.
+        services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.Secao));
+        services.AddScoped<SeedDeDesenvolvimento>();
 
         services.TryAddSingleton(TimeProvider.System);
 

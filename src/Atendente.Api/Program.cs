@@ -1,6 +1,7 @@
 using Atendente.Api.Filters;
 using Atendente.Application;
 using Atendente.Infrastructure;
+using Atendente.Infrastructure.Persistencia.Seed;
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -52,6 +53,10 @@ try
     if (app.Environment.IsDevelopment())
     {
         app.MapOpenApi();
+
+        // Clínicas fictícias para testar à mão. Precisa do banco já criado (dotnet ef database update).
+        await using var escopo = app.Services.CreateAsyncScope();
+        await escopo.ServiceProvider.GetRequiredService<SeedDeDesenvolvimento>().ExecutarAsync(app.Lifetime.ApplicationStopping);
     }
 
     app.UseHttpsRedirection();

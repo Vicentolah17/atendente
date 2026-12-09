@@ -104,6 +104,16 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
 
    Each clinic's phone number id and access token are not settings: they are stored in the database, with the token encrypted by [ASP.NET Core Data Protection](https://learn.microsoft.com/aspnet/core/security/data-protection/introduction). In development the encryption keys stay in your user profile. In production, set `DataProtection__DiretorioDasChaves` to a folder that survives deploys: losing the keys means every clinic token has to be registered again.
 
+   Optional: to receive and answer messages on your phone, link the Meta test number to the development seed (see step 5). The ids are in the App Dashboard, under WhatsApp → API Setup:
+
+   ```bash
+   dotnet user-secrets set "Seed:NumeroDeTeste:PhoneNumberId" "YOUR_TEST_PHONE_NUMBER_ID" --project src/Atendente.Api
+   dotnet user-secrets set "Seed:NumeroDeTeste:WabaId" "YOUR_WHATSAPP_BUSINESS_ACCOUNT_ID" --project src/Atendente.Api
+   dotnet user-secrets set "Seed:NumeroDeTeste:AccessToken" "YOUR_META_ACCESS_TOKEN" --project src/Atendente.Api
+   ```
+
+   The temporary access token from API Setup expires after 24 hours. Set the new one and restart the API: the seed replaces the stored token.
+
 4. Create the tables. The `dotnet-ef` version is pinned in `dotnet-tools.json`:
 
    ```bash
@@ -119,6 +129,8 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
    ```
 
    Expected response: `Healthy`.
+
+   In the `Development` environment, startup also seeds two fictitious clinics, one aesthetics clinic and one physiotherapy clinic. Running it again creates nothing twice. Each clinic gets a fictitious WhatsApp number that cannot send messages; the Meta test number from step 3, when set, goes to the aesthetics clinic.
 
 ### Tests
 
