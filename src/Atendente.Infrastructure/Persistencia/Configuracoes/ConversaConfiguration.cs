@@ -1,0 +1,31 @@
+using Atendente.Domain.Atendimento;
+using Atendente.Domain.Clinicas;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Atendente.Infrastructure.Persistencia.Configuracoes;
+
+internal sealed class ConversaConfiguration : IEntityTypeConfiguration<Conversa>
+{
+    public void Configure(EntityTypeBuilder<Conversa> builder)
+    {
+        builder.ToTable("conversas");
+
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+
+        builder.HasOne<Clinica>().WithMany().HasForeignKey(c => c.ClinicaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Paciente>().WithMany().HasForeignKey(c => c.PacienteId).OnDelete(DeleteBehavior.Restrict);
+
+        // Uma conversa por paciente: a encerrada reabre quando ele volta a escrever.
+        // Se duas mensagens do mesmo paciente novo forem processadas juntas, o banco recusa a segunda conversa.
+        builder.HasIndex(c => c.PacienteId).IsUnique();
+
+        builder.Property(c => c.Estado).HasConversion<string>().HasMaxLength(30);
+        builder.Property(c => c.Resumo).HasMaxLength(Conversa.TamanhoMaximoResumo);
+
+        // A conversa vai mudar de estado por mais de um caminho (worker, recepção, rotina de inatividade).
+        // Com a coluna xmin, quem gravar por último sobre um dado velho recebe conflito em vez de sobrescrever.
+        builder.Property<uint>("Versao").IsRowVersion();
+    }
+}

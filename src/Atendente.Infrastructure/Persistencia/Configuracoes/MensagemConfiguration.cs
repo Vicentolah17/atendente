@@ -1,3 +1,4 @@
+using Atendente.Domain.Atendimento;
 using Atendente.Domain.Clinicas;
 using Atendente.Domain.Mensageria;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,10 @@ internal sealed class MensagemConfiguration : IEntityTypeConfiguration<Mensagem>
         builder.Property(m => m.Id).ValueGeneratedNever();
 
         builder.HasOne<Clinica>().WithMany().HasForeignKey(m => m.ClinicaId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Conversa>().WithMany().HasForeignKey(m => m.ConversaId).OnDelete(DeleteBehavior.Restrict);
+
+        // O agente lê as últimas mensagens da conversa, da mais nova para a mais antiga.
+        builder.HasIndex(m => new { m.ConversaId, m.CriadaEm });
 
         builder.Property(m => m.Direcao).HasConversion<string>().HasMaxLength(20);
         builder.Property(m => m.Tipo).HasMaxLength(Mensagem.TamanhoMaximoTipo);

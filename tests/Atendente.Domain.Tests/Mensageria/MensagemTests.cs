@@ -1,3 +1,4 @@
+using Atendente.Domain.Atendimento;
 using Atendente.Domain.Mensageria;
 
 namespace Atendente.Domain.Tests.Mensageria;
@@ -99,6 +100,76 @@ public class MensagemTests
         Assert.Equal(Mensagem.TamanhoMaximoErro, mensagem.ErroEntrega!.Length);
     }
 
+    [Fact]
+    public void CriarRecebida_DadosValidos_FicaNaConversaComoEntradaSemStatus()
+    {
+        var conversa = NovaConversa();
+
+        var mensagem = Mensagem.CriarRecebida(conversa, "wamid.ficticio-0002", "text", "Quanto custa a limpeza de pele?", Agora);
+
+        Assert.Equal(conversa.Id, mensagem.ConversaId);
+        Assert.Equal(conversa.ClinicaId, mensagem.ClinicaId);
+        Assert.Equal(DirecaoMensagem.Entrada, mensagem.Direcao);
+        Assert.Equal("text", mensagem.Tipo);
+        Assert.Equal("Quanto custa a limpeza de pele?", mensagem.Conteudo);
+        Assert.Equal("wamid.ficticio-0002", mensagem.Wamid);
+        Assert.Null(mensagem.StatusEntrega);
+        Assert.Equal(Agora, mensagem.CriadaEm);
+    }
+
+    [Theory]
+    [InlineData("", "text")]
+    [InlineData("wamid.ficticio-0002", "")]
+    public void CriarRecebida_WamidOuTipoVazio_LancaArgumentException(string wamid, string tipo)
+    {
+        Assert.ThrowsAny<ArgumentException>(() => Mensagem.CriarRecebida(NovaConversa(), wamid, tipo, "Oi", Agora));
+    }
+
+    [Fact]
+    public void CriarTextoEnviado_ComConversa_FicaNaConversa()
+    {
+        var conversa = NovaConversa();
+
+        var mensagem = Mensagem.CriarTextoEnviado("wamid.ficticio-0003", "Olá!", Agora, conversa);
+
+        Assert.Equal(conversa.Id, mensagem.ConversaId);
+        Assert.Equal(DirecaoMensagem.Saida, mensagem.Direcao);
+    }
+
+    [Fact]
+    public void CriarTextoEnviado_SemConversa_DeixaAConversaVazia()
+    {
+        Assert.Null(NovaEnviada().ConversaId);
+    }
+
+    [Fact]
+    public void RegistrarTokens_MensagemEnviada_GuardaEntradaESaida()
+    {
+        var mensagem = NovaEnviada();
+
+        mensagem.RegistrarTokens(1200, 85);
+
+        Assert.Equal(1200, mensagem.TokensEntrada);
+        Assert.Equal(85, mensagem.TokensSaida);
+    }
+
+    [Fact]
+    public void RegistrarTokens_MensagemRecebida_LancaInvalidOperationException()
+    {
+        var mensagem = Mensagem.CriarRecebida(NovaConversa(), "wamid.ficticio-0002", "text", "Oi", Agora);
+
+        Assert.Throws<InvalidOperationException>(() => mensagem.RegistrarTokens(10, 10));
+    }
+
+    [Fact]
+    public void RegistrarTokens_ValorNegativo_LancaArgumentOutOfRangeException()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => NovaEnviada().RegistrarTokens(-1, 10));
+    }
+
     private static Mensagem NovaEnviada() =>
         Mensagem.CriarTextoEnviado("wamid.ficticio-0001", "Oi", Agora);
+
+    private static Conversa NovaConversa() =>
+        Conversa.Iniciar(Paciente.Registrar("5563999990001", OrigemContato.WhatsApp, Agora), Agora);
 }
