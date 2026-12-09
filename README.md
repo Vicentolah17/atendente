@@ -102,6 +102,14 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
 
    `WhatsApp:GraphApiVersion` comes from `appsettings.json`. In production, use environment variables with a double underscore, such as `WhatsApp__AppSecret`.
 
+   The Anthropic API key is validated at startup too. Create one in the [Claude Console](https://platform.claude.com/) under API keys; a placeholder is enough while the agent is not answering yet:
+
+   ```bash
+   dotnet user-secrets set "Llm:ApiKey" "YOUR_ANTHROPIC_API_KEY" --project src/Atendente.Api
+   ```
+
+   The default model is `claude-haiku-5-5`. `Llm:Modelo`, `Llm:MaxTokens`, `Llm:Esforco` (reasoning effort), `Llm:TimeoutSegundos` and `Llm:Retentativas` are optional. In production, set the key as `Llm__ApiKey`.
+
    Each clinic's phone number id and access token are not settings: they are stored in the database, with the token encrypted by [ASP.NET Core Data Protection](https://learn.microsoft.com/aspnet/core/security/data-protection/introduction). In development the encryption keys stay in your user profile. In production, set `DataProtection__DiretorioDasChaves` to a folder that survives deploys: losing the keys means every clinic token has to be registered again.
 
    Optional: to receive and answer messages on your phone, link the Meta test number to the development seed (see step 5). The ids are in the App Dashboard, under WhatsApp → API Setup:
@@ -162,3 +170,4 @@ Written in Portuguese, the project's working language:
   - [0002 · Multi-tenancy by `ClinicaId` column](docs/adr/0002-multi-tenant-coluna-clinicaid.md)
   - [0003 · Official WhatsApp Cloud API](docs/adr/0003-whatsapp-cloud-api-oficial.md)
   - [0004 · Queue in PostgreSQL](docs/adr/0004-fila-no-postgres.md)
+  - [0005 · Official Anthropic SDK for C#](docs/adr/0005-sdk-oficial-da-anthropic.md)

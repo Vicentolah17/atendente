@@ -1,5 +1,8 @@
+using Atendente.Application.Ia;
 using Atendente.Application.Persistencia;
 using Atendente.Application.WhatsApp;
+using Atendente.Infrastructure.Ia;
+using Atendente.Infrastructure.Ia.Anthropic;
 using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.Persistencia.Seed;
@@ -66,6 +69,15 @@ public static class DependencyInjection
             client.BaseAddress = new Uri(WhatsAppCloudApiClient.EnderecoBase);
             client.Timeout = TimeSpan.FromSeconds(30);
         });
+
+        services.AddOptions<LlmOptions>()
+            .Bind(configuration.GetSection(LlmOptions.Secao))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<LlmOptions>, LlmOptionsValidator>();
+
+        // O SDK da Anthropic controla timeout e novas tentativas (LlmOptions). O HttpClient não pode
+        // cortar antes dele, por isso fica sem timeout próprio.
+        services.AddHttpClient<ILlmClient, AnthropicLlmClient>(client => client.Timeout = Timeout.InfiniteTimeSpan);
 
         return services;
     }

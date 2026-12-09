@@ -63,6 +63,7 @@ Objetivo duplo:
 ### IA
 
 - Interface `ILlmClient` com implementação para a API da Anthropic (Claude). Provedor e modelo configuráveis por clínica.
+- A implementação usa o SDK oficial da Anthropic para C# (ADR 0005). O modelo padrão é `claude-haiku-5-5`; cada chamada pode pedir outro modelo e outro limite de tokens.
 - Uso de ferramentas (tool use) para buscar dados da clínica. O modelo nunca recebe a tabela inteira de preços solta no prompt e nunca inventa valor.
 
 ### WhatsApp
@@ -331,6 +332,7 @@ atendente/
       0002-multi-tenant-coluna-clinicaid.md
       0003-whatsapp-cloud-api-oficial.md
       0004-fila-no-postgres.md
+      0005-sdk-oficial-da-anthropic.md
   prompts/
     base.md
     exemplos.md

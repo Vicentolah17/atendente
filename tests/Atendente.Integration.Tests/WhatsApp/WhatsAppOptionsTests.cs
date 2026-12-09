@@ -49,11 +49,15 @@ public class WhatsAppOptionsTests
     public async Task StartAsync_ConfiguracaoDoWhatsAppAusente_ImpedeOHostDeIniciar()
     {
         var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+
+        // Só o WhatsApp falta: a chave da IA está lá, para o erro ser só o deste teste.
+        builder.Configuration["Llm:ApiKey"] = "chave-anthropic-ficticia";
         builder.Services.AddInfrastructure(builder.Configuration, ConnectionStringFicticia);
         using var host = builder.Build();
 
-        await Assert.ThrowsAsync<OptionsValidationException>(
+        var erro = await Assert.ThrowsAsync<OptionsValidationException>(
             () => host.StartAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(typeof(WhatsAppOptions), erro.OptionsType);
     }
 
     // Nenhum teste daqui abre conexão: o DbContext só é registrado.

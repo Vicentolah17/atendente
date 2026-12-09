@@ -29,6 +29,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("WhatsApp:VerifyToken", VerifyToken);
         builder.UseSetting("WhatsApp:AppSecret", AppSecret);
         builder.UseSetting("WhatsApp:GraphApiVersion", "v26.0");
+        builder.UseSetting("Llm:ApiKey", "chave-anthropic-ficticia");
 
         builder.ConfigureTestServices(services =>
         {
