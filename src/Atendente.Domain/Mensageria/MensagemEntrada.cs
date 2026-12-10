@@ -123,7 +123,8 @@ public sealed class MensagemEntrada
     /// <summary>
     /// Volta para a fila com espera maior a cada tentativa, ou desiste quando as tentativas acabam.
     /// </summary>
-    public void RegistrarFalha(DateTimeOffset agora, string erro, PoliticaDeTentativas politica)
+    /// <param name="definitiva">A falha não muda tentando de novo (a IA recusou, por exemplo): desiste já.</param>
+    public void RegistrarFalha(DateTimeOffset agora, string erro, PoliticaDeTentativas politica, bool definitiva = false)
     {
         GarantirProcessando();
 
@@ -131,7 +132,7 @@ public sealed class MensagemEntrada
         UltimoErro = erro.Length > TamanhoMaximoErro ? erro[..TamanhoMaximoErro] : erro;
         AtualizadaEm = agoraUtc;
 
-        if (Tentativas >= politica.MaximoDeTentativas)
+        if (definitiva || Tentativas >= politica.MaximoDeTentativas)
         {
             Status = StatusMensagemEntrada.Falhou;
             return;

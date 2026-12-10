@@ -115,6 +115,19 @@ public class MensagemEntradaProcessamentoTests
     }
 
     [Fact]
+    public void RegistrarFalha_Definitiva_MarcaFalhouNaPrimeiraTentativa()
+    {
+        var mensagem = NovaMensagem();
+        mensagem.IniciarProcessamento(Agora, TempoLimite);
+
+        mensagem.RegistrarFalha(Agora, "FalhaNaIaException: a IA recusou", Politica, definitiva: true);
+
+        Assert.Equal(StatusMensagemEntrada.Falhou, mensagem.Status);
+        Assert.Equal(1, mensagem.Tentativas);
+        Assert.Equal("FalhaNaIaException: a IA recusou", mensagem.UltimoErro);
+    }
+
+    [Fact]
     public void RegistrarFalha_ErroMuitoLongo_GuardaSoOComecoDele()
     {
         var mensagem = NovaMensagem();

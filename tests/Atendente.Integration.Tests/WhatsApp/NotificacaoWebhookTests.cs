@@ -120,6 +120,15 @@ public class NotificacaoWebhookTests
         Assert.Equal("5563900000001", mensagem.Remetente);
         Assert.Equal("text", mensagem.Tipo);
         Assert.Equal("Bom dia", mensagem.Texto);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1765200000), mensagem.EnviadaEm);
+    }
+
+    [Theory]
+    [InlineData("""{"metadata":{"phone_number_id":"123"},"messages":[{"from":"5563900000001","id":"wamid.x","type":"text","text":{"body":"Oi"}}]}""")]
+    [InlineData("""{"metadata":{"phone_number_id":"123"},"messages":[{"from":"5563900000001","id":"wamid.x","timestamp":"ontem","type":"text","text":{"body":"Oi"}}]}""")]
+    public void LerMensagem_SemHorarioValido_DeixaEnviadaEmVazio(string payload)
+    {
+        Assert.Null(NotificacaoWebhook.LerMensagem(payload).EnviadaEm);
     }
 
     [Fact]

@@ -1,0 +1,213 @@
+using Atendente.Application.Agente.Ferramentas;
+using Atendente.Application.Ia;
+using Atendente.Application.Mensageria;
+using Atendente.Application.Persistencia;
+using Atendente.Application.Uso;
+using Atendente.Application.WhatsApp;
+using Atendente.Domain.Atendimento;
+using Atendente.Domain.Clinicas;
+using Atendente.Domain.Mensageria;
+using Atendente.Domain.Uso;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Atendente.Application.Agente;
+
+/// <summary>
+/// O agente de IA responde a um grupo de mensagens do paciente: grava o que chegou, monta o
+/// histórico e o prompt, roda o loop de ferramentas e envia a resposta pelo WhatsApp.
+/// </summary>
+/// <remarks>
+/// Pode rodar de novo para o mesmo grupo (nova tentativa da fila): mensagens já gravadas não são
+/// gravadas nem contadas outra vez. Os tokens são contados logo depois da IA, antes do envio,
+/// porque foram gastos mesmo que o envio falhe e a IA precise ser chamada de novo.
+/// </remarks>
+public sealed class AtenderPaciente(
+    IAppDbContext banco,
+    IWhatsAppGateway whatsApp,
+    PromptBuilder prompts,
+    HistoricoDaConversa historico,
+    LoopDeFerramentas loop,
+    ContadorDeUso contador,
+    TimeProvider relogio,
+    ILogger<AtenderPaciente> logger) : IProcessarMensagemRecebida
+{
+    public async Task ExecutarAsync(IReadOnlyList<MensagemRecebida> mensagens, CancellationToken cancellationToken)
+    {
+        var primeira = GrupoDeUmPaciente(mensagens);
+        var agora = relogio.GetUtcNow();
+
+        var clinica = await banco.CarregarClinicaAtualAsync(cancellationToken);
+        if (!clinica.NumerosWhatsApp.Any(n => n.PhoneNumberId == primeira.PhoneNumberId))
+        {
+            throw new InvalidOperationException($"O número {primeira.PhoneNumberId} não é da clínica do escopo.");
+        }
+
+        var (paciente, conversa) = await CarregarAtendimentoAsync(primeira.Remetente, agora, cancellationToken);
+        var conversaComecando = conversa.Estado is EstadoConversa.Nova or EstadoConversa.Encerrada;
+
+        var (novas, ultimaRecebida) = await GravarRecebidasAsync(conversa, mensagens, agora, cancellationToken);
+        await banco.SaveChangesAsync(cancellationToken);
+        await contador.RegistrarAsync(
+            IncrementoDeUso.DeMensagensRecebidas(novas)
+                + (conversaComecando ? IncrementoDeUso.DeConversaIniciada() : IncrementoDeUso.Nenhum),
+            agora,
+            cancellationToken);
+
+        if (conversa.Estado == EstadoConversa.AguardandoHumano)
+        {
+            // A equipe está com a conversa: o agente não responde.
+            logger.LogInformation("Conversa aguardando a equipe: {Quantidade} mensagens gravadas sem resposta do agente", mensagens.Count);
+            return;
+        }
+
+        var montado = await historico.MontarAsync(conversa, clinica.Agente.Modelo, cancellationToken);
+        await banco.SaveChangesAsync(cancellationToken);
+        await contador.RegistrarAsync(contador.DaIa(montado.ModeloDoResumo, montado.UsoDoResumo), agora, cancellationToken);
+
+        var pedido = new PedidoLlm(prompts.Montar(clinica, paciente, conversa, agora), montado.Mensagens)
+        {
+            Modelo = clinica.Agente.Modelo,
+            MaxTokens = clinica.Agente.MaxTokens,
+        };
+        var resposta = await loop.ExecutarAsync(pedido, new ContextoDasFerramentas(clinica, paciente, conversa, agora), cancellationToken);
+        await contador.RegistrarAsync(contador.DaIa(resposta.Modelo, resposta.Uso), agora, cancellationToken);
+
+        var texto = TextoParaEnviar(resposta, clinica, paciente);
+        var wamid = await whatsApp.EnviarTextoAsync(primeira.PhoneNumberId, primeira.Remetente, texto, cancellationToken);
+
+        // Daqui em diante a resposta já saiu: grava mesmo se a aplicação estiver parando,
+        // senão a nova tentativa mandaria a mesma resposta de novo.
+        // A resposta fica depois das mensagens que ela responde, mesmo com relógios iguais.
+        var enviadaEm = Maximo(relogio.GetUtcNow(), ultimaRecebida.AddMilliseconds(1));
+        var enviada = Mensagem.CriarTextoEnviado(wamid, texto, enviadaEm, conversa);
+        enviada.RegistrarTokens(ParaInt(resposta.Uso.TotalEntrada), ParaInt(resposta.Uso.Saida));
+        banco.Mensagens.Add(enviada);
+        paciente.AceitarAvisoDePrivacidade(agora);
+        await banco.SaveChangesAsync(CancellationToken.None);
+        await contador.RegistrarAsync(IncrementoDeUso.DeMensagemEnviada(CategoriaMeta.Servico), agora, CancellationToken.None);
+
+        logger.LogInformation(
+            "Agente respondeu {Quantidade} mensagens em {Rodadas} rodadas com {Wamid}", mensagens.Count, resposta.Rodadas, wamid);
+    }
+
+    /// <summary>
+    /// O que vai para o paciente. Resposta cortada, recusada ou vazia não sai: é falha definitiva,
+    /// e o paciente recebe a mensagem fixa. No primeiro contato, o aviso de privacidade vai junto,
+    /// mesmo que a IA tenha esquecido dele.
+    /// </summary>
+    internal static string TextoParaEnviar(RespostaDoAgente resposta, Clinica clinica, Paciente paciente)
+    {
+        if (resposta.MotivoParada != MotivoParada.Fim)
+        {
+            throw new FalhaNaIaException($"A IA parou sem uma resposta completa (parada {resposta.MotivoParada}).", transitoria: false);
+        }
+
+        var texto = resposta.Texto.Trim();
+        if (texto.Length == 0)
+        {
+            throw new FalhaNaIaException("A IA terminou sem texto para o paciente.", transitoria: false);
+        }
+
+        var aviso = paciente.AceitouAvisoDePrivacidade ? null : PromptBuilder.AvisoDePrivacidade(clinica);
+        if (aviso is not null && texto.Contains(aviso, StringComparison.Ordinal))
+        {
+            aviso = null;
+        }
+
+        var limite = IWhatsAppGateway.TamanhoMaximoTexto - (aviso is null ? 0 : aviso.Length + 2);
+        texto = Recortar(texto, limite);
+
+        return aviso is null ? texto : $"{texto}\n\n{aviso}";
+    }
+
+    // O prompt pede respostas curtas; se mesmo assim passar do limite do WhatsApp, corta num espaço.
+    private static string Recortar(string texto, int limite)
+    {
+        if (texto.Length <= limite)
+        {
+            return texto;
+        }
+
+        var corte = texto.LastIndexOfAny([' ', '\n'], limite - 1);
+        return texto[..(corte > 0 ? corte : limite)].TrimEnd();
+    }
+
+    private static MensagemRecebida GrupoDeUmPaciente(IReadOnlyList<MensagemRecebida> mensagens)
+    {
+        ArgumentNullException.ThrowIfNull(mensagens);
+        ArgumentOutOfRangeException.ThrowIfZero(mensagens.Count, nameof(mensagens));
+
+        var primeira = mensagens[0];
+        if (mensagens.Any(m => m.Remetente != primeira.Remetente || m.PhoneNumberId != primeira.PhoneNumberId))
+        {
+            throw new ArgumentException("Um grupo só pode ter mensagens de um remetente para um número.", nameof(mensagens));
+        }
+
+        return primeira;
+    }
+
+    /// <summary>O paciente é o telefone na clínica; cada paciente tem uma conversa, que reabre quando ele volta.</summary>
+    private async Task<(Paciente Paciente, Conversa Conversa)> CarregarAtendimentoAsync(
+        string telefone, DateTimeOffset agora, CancellationToken cancellationToken)
+    {
+        var paciente = await banco.Pacientes.SingleOrDefaultAsync(p => p.Telefone == telefone, cancellationToken);
+        if (paciente is null)
+        {
+            paciente = Paciente.Registrar(telefone, OrigemContato.WhatsApp, agora);
+            banco.Pacientes.Add(paciente);
+        }
+
+        var pacienteId = paciente.Id;
+        var conversa = await banco.Conversas.SingleOrDefaultAsync(c => c.PacienteId == pacienteId, cancellationToken);
+        if (conversa is null)
+        {
+            conversa = Conversa.Iniciar(paciente, agora);
+            banco.Conversas.Add(conversa);
+        }
+
+        return (paciente, conversa);
+    }
+
+    /// <summary>
+    /// Grava as mensagens do grupo que ainda não estão no banco. Devolve quantas eram novas e a hora
+    /// da última mensagem da conversa.
+    /// </summary>
+    /// <remarks>
+    /// A hora de cada uma é a do envio pelo paciente (relógio da Meta), nunca no futuro e sempre
+    /// depois da última mensagem já gravada e do resumo: o histórico depende dessa ordem.
+    /// </remarks>
+    private async Task<(int Novas, DateTimeOffset Ultima)> GravarRecebidasAsync(
+        Conversa conversa, IReadOnlyList<MensagemRecebida> mensagens, DateTimeOffset agora, CancellationToken cancellationToken)
+    {
+        var wamids = mensagens.Select(m => m.Wamid).ToList();
+        var jaGravadas = await banco.Mensagens
+            .Where(m => wamids.Contains(m.Wamid))
+            .Select(m => m.Wamid)
+            .ToListAsync(cancellationToken);
+
+        var conversaId = conversa.Id;
+        var ultimaGravada = await banco.Mensagens
+            .Where(m => m.ConversaId == conversaId)
+            .MaxAsync(m => (DateTimeOffset?)m.CriadaEm, cancellationToken);
+
+        var anterior = Maximo(conversa.ResumoAte ?? DateTimeOffset.MinValue, ultimaGravada ?? DateTimeOffset.MinValue);
+        var novas = 0;
+        foreach (var recebida in mensagens.Where(m => !jaGravadas.Contains(m.Wamid)))
+        {
+            var enviadaEm = recebida.EnviadaEm is { } quando && quando < agora ? quando : agora;
+            var criadaEm = enviadaEm > anterior ? enviadaEm : anterior.AddMilliseconds(1);
+            anterior = criadaEm;
+
+            conversa.RegistrarMensagemDoPaciente(enviadaEm);
+            banco.Mensagens.Add(Mensagem.CriarRecebida(conversa, recebida.Wamid, recebida.Tipo, recebida.Texto ?? string.Empty, criadaEm));
+            novas++;
+        }
+
+        return (novas, anterior);
+    }
+
+    private static DateTimeOffset Maximo(DateTimeOffset a, DateTimeOffset b) => a > b ? a : b;
+
+    private static int ParaInt(long tokens) => tokens > int.MaxValue ? int.MaxValue : (int)tokens;
+}

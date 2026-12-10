@@ -1,3 +1,4 @@
+using Atendente.Application.Ia;
 using Atendente.Application.Mensageria;
 using Atendente.Application.Tenancy;
 using Atendente.Domain.Mensageria;
@@ -46,9 +47,11 @@ public sealed class ProcessadorDaFila(
             ["ClinicaId"] = clinicaId,
         });
 
+        List<MensagemRecebida>? recebidas = null;
+        var falhouDeVez = false;
         try
         {
-            var recebidas = grupo.Select(m => NotificacaoWebhook.LerMensagem(m.PayloadBruto)).ToList();
+            recebidas = grupo.Select(m => NotificacaoWebhook.LerMensagem(m.PayloadBruto)).ToList();
             var casoDeUso = escopo.ServiceProvider.GetRequiredService<IProcessarMensagemRecebida>();
             await casoDeUso.ExecutarAsync(recebidas, cancellationToken);
 
@@ -65,13 +68,16 @@ public sealed class ProcessadorDaFila(
         catch (Exception ex)
         {
             // O grupo falha junto: na próxima tentativa, as mensagens voltam a ser respondidas de uma vez.
+            // A IA recusou ou se perdeu nas ferramentas: tentar de novo dá o mesmo resultado.
+            var definitiva = ex is FalhaNaIaException { Transitoria: false };
             var politica = new PoliticaDeTentativas(configuracao.MaximoDeTentativas, configuracao.EsperaInicial);
             foreach (var mensagem in grupo)
             {
-                mensagem.RegistrarFalha(relogio.GetUtcNow(), $"{ex.GetType().Name}: {ex.Message}", politica);
+                mensagem.RegistrarFalha(relogio.GetUtcNow(), $"{ex.GetType().Name}: {ex.Message}", politica, definitiva);
 
                 if (mensagem.Status == StatusMensagemEntrada.Falhou)
                 {
+                    falhouDeVez = true;
                     logger.LogError(ex, "Mensagem {Wamid} falhou {Tentativas} vezes e saiu da fila", mensagem.Wamid, mensagem.Tentativas);
                 }
                 else
@@ -86,6 +92,32 @@ public sealed class ProcessadorDaFila(
 
         // CancellationToken.None: o resultado do processamento precisa ser gravado mesmo durante o desligamento.
         await fila.SalvarAsync(CancellationToken.None);
+
+        // Depois de gravar a falha: se o aviso der errado, o grupo não volta para a fila.
+        if (falhouDeVez && recebidas is not null)
+        {
+            await AvisarFalhaAsync(clinicaId, recebidas);
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// A mensagem fixa ao paciente, num escopo novo: o do atendimento pode ter alterações pela metade.
+    /// Se o aviso também falhar, fica só o log: não há mais o que tentar.
+    /// </summary>
+    private async Task AvisarFalhaAsync(Guid clinicaId, IReadOnlyList<MensagemRecebida> recebidas)
+    {
+        try
+        {
+            await using var escopo = escopos.CreateAsyncScope();
+            escopo.ServiceProvider.GetRequiredService<ITenantContext>().Definir(clinicaId);
+            await escopo.ServiceProvider.GetRequiredService<IAvisarFalhaNoAtendimento>()
+                .ExecutarAsync(recebidas, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "O paciente ficou sem resposta: a mensagem fixa de falha também não foi enviada");
+        }
     }
 }

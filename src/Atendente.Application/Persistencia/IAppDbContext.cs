@@ -1,3 +1,4 @@
+using Atendente.Domain.Atendimento;
 using Atendente.Domain.Clinicas;
 using Atendente.Domain.Mensageria;
 using Atendente.Domain.Uso;
@@ -18,6 +19,14 @@ public interface IAppDbContext
     DbSet<HorarioFuncionamento> HorariosFuncionamento { get; }
 
     DbSet<UsoMensal> UsosMensais { get; }
+
+    DbSet<Paciente> Pacientes { get; }
+
+    DbSet<Conversa> Conversas { get; }
+
+    /// <summary>A clínica do escopo, com os números de WhatsApp dela.</summary>
+    /// <exception cref="Tenancy.TenantNaoDefinidoException">O escopo não tem clínica.</exception>
+    Task<Clinica> CarregarClinicaAtualAsync(CancellationToken cancellationToken);
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

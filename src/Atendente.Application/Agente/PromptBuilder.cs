@@ -99,7 +99,8 @@ public sealed class PromptBuilder
         prompt.Append("</contexto_da_conversa>");
     }
 
-    private static string AvisoDePrivacidade(Clinica clinica)
+    /// <summary>O texto exato do aviso, que também é conferido na resposta antes de enviar.</summary>
+    internal static string AvisoDePrivacidade(Clinica clinica)
     {
         var aviso = $"Seus dados são usados só para o seu atendimento na {Neutralizar(clinica.Nome)}, conforme a LGPD.";
 

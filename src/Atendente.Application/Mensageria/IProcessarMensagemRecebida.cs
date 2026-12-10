@@ -4,6 +4,8 @@ namespace Atendente.Application.Mensageria;
 /// Caso de uso chamado pelo worker para cada grupo da fila: mensagens seguidas de um paciente,
 /// na ordem em que chegaram, respondidas de uma vez.
 /// Qualquer exceção conta como falha, e o grupo inteiro volta para a fila com espera crescente.
+/// Uma <see cref="Ia.FalhaNaIaException"/> não transitória é definitiva: o grupo sai da fila na hora
+/// e o paciente recebe a mensagem fixa (<see cref="IAvisarFalhaNoAtendimento"/>).
 /// </summary>
 public interface IProcessarMensagemRecebida
 {

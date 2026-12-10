@@ -18,8 +18,8 @@ public sealed class Mensagem : IPertenceAClinica
     public Guid ClinicaId { get; private set; }
 
     /// <summary>
-    /// A conversa da mensagem. Fica vazia só nas respostas do agente eco, que não abre conversa;
-    /// passa a ser obrigatória quando o agente de IA substituir o eco.
+    /// A conversa da mensagem. Fica vazia só quando não há conversa a que ligar: a mensagem fixa de
+    /// falha enviada antes de a conversa ser gravada, ou respostas antigas do agente eco.
     /// </summary>
     public Guid? ConversaId { get; private set; }
 

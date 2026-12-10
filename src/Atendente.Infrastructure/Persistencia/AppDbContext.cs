@@ -35,6 +35,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
     public ITenantContext Tenant => tenant;
 
+    public Task<Clinica> CarregarClinicaAtualAsync(CancellationToken cancellationToken)
+    {
+        // A tabela de clínicas não tem filtro: a clínica atual é a do escopo, e sem ela não há o que carregar.
+        if (!tenant.EstaDefinido)
+        {
+            throw new TenantNaoDefinidoException();
+        }
+
+        var clinicaId = tenant.ClinicaId;
+        return Clinicas.Include(c => c.NumerosWhatsApp).SingleAsync(c => c.Id == clinicaId, cancellationToken);
+    }
+
     public Guid ClinicaIdAtual => tenant.ClinicaId;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

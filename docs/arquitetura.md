@@ -250,6 +250,18 @@ A tabela fica no código em `MaquinaDeEstadosDaConversa`. A `Conversa` só muda 
 
 - Erro na IA ou na Meta: nova tentativa com espera crescente.
 - Esgotadas as tentativas: o paciente recebe uma mensagem fixa de que a resposta já vem, o handoff é aberto e o operador recebe alerta.
+- Falha definitiva sem esperar as tentativas: a IA recusou, parou por limite de tokens, terminou sem texto ou passou do limite de chamadas de ferramentas. Tentar de novo daria o mesmo resultado, então o grupo sai da fila na hora.
+- A mensagem fixa é enviada depois de a falha estar gravada, num escopo novo, e entra na conversa e no uso da clínica. Se ela também falhar, fica só o log de erro.
+- Hoje (Fase 3) a falha definitiva gera a mensagem fixa e o log de erro com o motivo, guardado também em `MensagemEntrada`. O handoff e o alerta ao operador entram na Fase 4.
+
+### Atendimento pelo agente
+
+- Cada grupo da fila vira um atendimento. O paciente é o telefone na clínica: no primeiro contato são criados o paciente e a conversa. Cada paciente tem uma conversa, que reabre quando ele volta.
+- As mensagens recebidas são gravadas antes da IA, com a hora de envio informada pela Meta. Numa nova tentativa, as que já estão gravadas não são gravadas nem contadas de novo.
+- Um paciente é atendido por um worker de cada vez: enquanto um grupo dele está sendo processado, as mensagens novas dele esperam. As de outros pacientes seguem.
+- Conversa aguardando a equipe: as mensagens são gravadas e o agente não responde.
+- A resposta só sai se a IA terminou normalmente e com texto. No primeiro contato, o aviso de privacidade vai junto da resposta se a IA não o incluiu. Resposta acima do limite do WhatsApp (4096 caracteres) é cortada num espaço.
+- Os tokens da IA são contados logo depois da chamada, antes do envio: foram gastos mesmo que o envio falhe. A resposta enviada guarda os tokens daquele atendimento.
 
 ### Janela de 24 horas da Meta
 

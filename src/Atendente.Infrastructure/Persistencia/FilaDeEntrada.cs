@@ -64,6 +64,8 @@ public sealed class FilaDeEntrada(AppDbContext contexto)
     /// FOR UPDATE trava as linhas escolhidas até o fim da transação, e SKIP LOCKED faz outro worker
     /// pular linhas travadas em vez de esperar. Assim, dois workers nunca pegam a mesma mensagem.
     /// A transação dura só a reserva: o processamento (IA, envio) acontece depois, sem segurar o banco.
+    /// Um paciente é atendido por um worker de cada vez: mensagens que chegam enquanto outro worker
+    /// responde a ele esperam esse atendimento terminar, em vez de gerar uma segunda resposta em paralelo.
     /// Uma mensagem "Processando" com o tempo limite vencido é de um worker que caiu e pode ser retomada.
     /// As mensagens do grupo vêm na ordem em que chegaram.
     /// </remarks>
@@ -77,10 +79,16 @@ public sealed class FilaDeEntrada(AppDbContext contexto)
         var encontradas = await contexto.MensagensEntrada
             .FromSql(
                 $"""
-                SELECT * FROM mensagens_entrada
-                WHERE status IN ({nameof(StatusMensagemEntrada.Pendente)}, {nameof(StatusMensagemEntrada.Processando)})
-                  AND proximo_processamento_em <= {agora}
-                ORDER BY proximo_processamento_em
+                SELECT * FROM mensagens_entrada m
+                WHERE m.status IN ({nameof(StatusMensagemEntrada.Pendente)}, {nameof(StatusMensagemEntrada.Processando)})
+                  AND m.proximo_processamento_em <= {agora}
+                  AND NOT EXISTS (
+                      SELECT 1 FROM mensagens_entrada em_andamento
+                      WHERE em_andamento.clinica_id = m.clinica_id
+                        AND em_andamento.remetente = m.remetente
+                        AND em_andamento.status = {nameof(StatusMensagemEntrada.Processando)}
+                        AND em_andamento.proximo_processamento_em > {agora})
+                ORDER BY m.proximo_processamento_em
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED
                 """)

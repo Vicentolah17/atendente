@@ -164,6 +164,37 @@ public class AgrupamentoDaFilaTests(ApiComPostgresFactory postgres)
         Assert.Equal(2, fila.CasoDeUso.Grupos.Last().Count);
     }
 
+    [Fact]
+    public async Task ProcessarProximaAsync_PacienteSendoAtendido_MensagemNovaEsperaOAtendimentoTerminar()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+        var remetente = FilaDeTeste.NovoRemetente();
+        var primeira = await Enfileirar(fila, "Oi", remetente);
+        fila.Relogio.Avancar(Espera);
+
+        // Um worker reservou a primeira e ainda está respondendo.
+        await using (var escopo = fila.Servicos.CreateAsyncScope())
+        {
+            await escopo.ServiceProvider.GetRequiredService<Infrastructure.Persistencia.FilaDeEntrada>()
+                .ReservarProximoGrupoAsync(fila.Relogio.GetUtcNow(), TimeSpan.FromMinutes(5), Cancelamento);
+        }
+
+        var segunda = await Enfileirar(fila, "tem horário amanhã?", remetente);
+        var deOutroPaciente = await Enfileirar(fila, "Olá", FilaDeTeste.NovoRemetente());
+        fila.Relogio.Avancar(Espera);
+
+        // O outro paciente é atendido; a segunda mensagem espera.
+        Assert.True(await Processar(fila));
+        Assert.False(await Processar(fila));
+        Assert.Equal(deOutroPaciente, Assert.Single(Assert.Single(fila.CasoDeUso.Grupos)).Wamid);
+        Assert.Equal(StatusMensagemEntrada.Pendente, (await fila.BuscarAsync(segunda)).Status);
+
+        // Se o worker cair, o tempo limite vence e as duas saem juntas.
+        fila.Relogio.Avancar(TimeSpan.FromMinutes(5));
+        Assert.True(await Processar(fila));
+        Assert.Equal([primeira, segunda], fila.CasoDeUso.Grupos.Last().Select(m => m.Wamid));
+    }
+
     private static Task<string> Enfileirar(FilaDeTeste fila, string texto, string remetente) =>
         fila.EnfileirarAsync(texto, remetente: remetente, esperaParaAgrupar: Espera, esperaMaxima: EsperaMaxima);
 

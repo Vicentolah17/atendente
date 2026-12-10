@@ -49,12 +49,14 @@ public sealed class HistoricoDaConversa(IAppDbContext banco, ILlmClient llm, ILo
             .ToListAsync(cancellationToken);
 
         var uso = UsoDeTokens.Zero;
+        var modeloDoResumo = string.Empty;
         var corte = PontoDeCorte(mensagens);
         if (corte > 0)
         {
             var resumidas = mensagens[..corte];
             var resposta = await ResumirAsync(conversa.Resumo, resumidas, modelo, cancellationToken);
             uso = resposta.Uso;
+            modeloDoResumo = resposta.Modelo;
 
             if (resposta.MotivoParada == MotivoParada.Fim && !string.IsNullOrWhiteSpace(resposta.Texto))
             {
@@ -69,7 +71,7 @@ public sealed class HistoricoDaConversa(IAppDbContext banco, ILlmClient llm, ILo
             }
         }
 
-        return new HistoricoMontado(ParaTurnos(mensagens), uso);
+        return new HistoricoMontado(ParaTurnos(mensagens), uso, modeloDoResumo);
     }
 
     /// <summary>
@@ -200,5 +202,5 @@ public sealed class HistoricoDaConversa(IAppDbContext banco, ILlmClient llm, ILo
     private static string Neutralizar(string texto) => texto.Replace('<', '‹').Replace('>', '›');
 }
 
-/// <summary>As mensagens para a IA e o que custou resumir (zero quando não houve resumo).</summary>
-public sealed record HistoricoMontado(IReadOnlyList<MensagemLlm> Mensagens, UsoDeTokens UsoDoResumo);
+/// <summary>As mensagens para a IA e o que custou resumir (zero e sem modelo quando não houve resumo).</summary>
+public sealed record HistoricoMontado(IReadOnlyList<MensagemLlm> Mensagens, UsoDeTokens UsoDoResumo, string ModeloDoResumo = "");

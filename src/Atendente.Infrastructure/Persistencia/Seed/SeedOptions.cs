@@ -6,7 +6,7 @@ public sealed class SeedOptions
     public const string Secao = "Seed";
 
     /// <summary>
-    /// Número de teste da Meta, ligado à clínica de estética para o eco funcionar no celular.
+    /// Número de teste da Meta, ligado à clínica de estética para conversar com o agente pelo celular.
     /// Vem dos user-secrets; sem ele, as clínicas ficam só com números fictícios, que não enviam nada.
     /// </summary>
     public NumeroDeTesteOptions? NumeroDeTeste { get; init; }

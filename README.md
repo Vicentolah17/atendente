@@ -102,7 +102,7 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
 
    `WhatsApp:GraphApiVersion` comes from `appsettings.json`. In production, use environment variables with a double underscore, such as `WhatsApp__AppSecret`.
 
-   The Anthropic API key is validated at startup too. Create one in the [Claude Console](https://platform.claude.com/) under API keys; a placeholder is enough while the agent is not answering yet:
+   The Anthropic API key is validated at startup too. Create one in the [Claude Console](https://platform.claude.com/) under API keys. The worker answers every patient message with the agent, so a placeholder only works if no message reaches the app:
 
    ```bash
    dotnet user-secrets set "Llm:ApiKey" "YOUR_ANTHROPIC_API_KEY" --project src/Atendente.Api

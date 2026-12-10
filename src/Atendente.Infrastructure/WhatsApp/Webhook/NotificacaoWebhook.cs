@@ -132,8 +132,15 @@ public static class NotificacaoWebhook
             PhoneNumberId: Obrigatorio(LerTexto(value?["metadata"]?["phone_number_id"]), "metadata.phone_number_id"),
             Remetente: Obrigatorio(LerTexto(mensagem?["from"]), "messages[0].from"),
             Tipo: tipo,
-            Texto: texto);
+            Texto: texto,
+            EnviadaEm: LerInstante(mensagem?["timestamp"]));
     }
+
+    // A Meta manda o horário como texto com os segundos desde 1970 (Unix, UTC).
+    private static DateTimeOffset? LerInstante(JsonNode? no) =>
+        long.TryParse(LerTexto(no), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var segundos)
+            ? DateTimeOffset.FromUnixTimeSeconds(segundos)
+            : null;
 
     private static string Obrigatorio(string? valor, string campo) =>
         string.IsNullOrWhiteSpace(valor) ? throw new FormatException($"Payload sem o campo {campo}.") : valor;

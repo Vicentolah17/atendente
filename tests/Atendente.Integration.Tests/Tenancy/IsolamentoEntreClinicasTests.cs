@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using Atendente.Application;
+using Atendente.Application.Ia;
 using Atendente.Application.Mensageria;
 using Atendente.Application.Persistencia;
 using Atendente.Application.Tenancy;
@@ -206,7 +207,7 @@ public class IsolamentoEntreClinicasTests(ApiComPostgresFactory postgres)
 
         await using (var escopo = cenario.Fila.CriarEscopoDaClinica(cenario.ClinicaA))
         {
-            await Assert.ThrowsAsync<FalhaNoEnvioException>(() => escopo.ServiceProvider
+            await Assert.ThrowsAsync<InvalidOperationException>(() => escopo.ServiceProvider
                 .GetRequiredService<IProcessarMensagemRecebida>().ExecutarAsync([mensagem], Cancelamento));
         }
 
@@ -238,8 +239,14 @@ public class IsolamentoEntreClinicasTests(ApiComPostgresFactory postgres)
                 Assert.Equal($"Bearer {TokenDaB}", daB.Autorizacao);
             });
 
-        Assert.Equal("Oi, sou da A", Assert.Single(await MensagensDa(cenario, cenario.ClinicaA)).Conteudo);
-        Assert.Equal("Oi, sou da B", Assert.Single(await MensagensDa(cenario, cenario.ClinicaB)).Conteudo);
+        // Cada clínica guarda a mensagem do seu paciente e a resposta do agente; nada da outra.
+        var daA = await MensagensDa(cenario, cenario.ClinicaA);
+        var daB = await MensagensDa(cenario, cenario.ClinicaB);
+        Assert.Equal(2, daA.Count);
+        Assert.Equal(2, daB.Count);
+        Assert.Contains(daA, m => m.Conteudo == "Oi, sou da A");
+        Assert.Contains(daB, m => m.Conteudo == "Oi, sou da B");
+        Assert.DoesNotContain(daA, m => m.Conteudo == "Oi, sou da B");
     }
 
     // ---- Apoio ----
@@ -251,8 +258,9 @@ public class IsolamentoEntreClinicasTests(ApiComPostgresFactory postgres)
         var meta = new MetaQueContaEnvios();
         var fila = await FilaDeTeste.CriarAsync(postgres, configurar: services =>
         {
-            // O caso de uso de verdade (eco) e o cliente de verdade da Cloud API; só a Meta é falsa.
+            // O agente de verdade e o cliente de verdade da Cloud API; só a IA e a Meta são falsas.
             services.AddApplication();
+            services.AddSingleton<ILlmClient>(new Agente.IaFalsa());
             services.AddHttpClient<IWhatsAppGateway, WhatsAppCloudApiClient>()
                 .ConfigurePrimaryHttpMessageHandler(() => meta);
         });
