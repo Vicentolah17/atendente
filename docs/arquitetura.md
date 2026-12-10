@@ -482,6 +482,18 @@ Só leitura, para o Admin e a própria clínica. É por aqui que a recepção v�
 - Métricas por clínica: conversas, leads, agendamentos solicitados, handoffs, tempo médio de resposta, mensagens por categoria e custo de IA.
 - Relatório mensal por clínica gerado a partir desses dados.
 
+#### Relatório mensal
+
+`GET /clinicas/{id}/relatorios-mensais/{ano}/{mes}`, para o Admin e a própria clínica. O caso de uso `GerarRelatorioMensal` calcula a cada pedido, sem guardar nada; o mês corrente vem com os números até o momento.
+
+- O mês é o do fuso da clínica. A resposta traz `inicio` e `fim` em UTC: em Palmas, novembro vai de 01/11 03:00 a 01/12 03:00. Onde o horário de verão começa à meia-noite, o dia começa no primeiro horário que existe.
+- **Conversas, mensagens e IA** vêm do uso mensal (`usos_mensais`), somado durante o atendimento: conversas iniciadas, mensagens recebidas, enviadas por categoria da Meta (serviço, utilidade, marketing), tokens e custo estimado da IA em dólares.
+- **Leads:** pacientes com o primeiro contato no mês; qualificados são os que já saíram da etapa Novo.
+- **Agendamentos:** pedidos feitos no mês, separados pelo status atual.
+- **Handoffs:** abertos no mês, pela origem (agente ou falha no atendimento), e quantos voltaram ao agente porque ninguém da equipe assumiu no tempo limite.
+- **Tempo de resposta:** média entre a última mensagem do paciente e a mensagem enviada logo depois, na mesma conversa, contando as respostas enviadas no mês. Mensagem que ficou sem resposta, como as escritas enquanto a conversa estava com a equipe, não entra.
+- Ano de 2000 a 9999 e mês de 1 a 12; fora disso, 400 com o campo.
+
 ## 12. Estrutura do repositório
 
 ```

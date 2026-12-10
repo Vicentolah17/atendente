@@ -139,6 +139,24 @@ public sealed class Clinica
     public DateTimeOffset HorarioLocal(DateTimeOffset instante) =>
         TimeZoneInfo.ConvertTime(instante, TimeZoneInfo.FindSystemTimeZoneById(FusoHorario));
 
+    /// <summary>O instante, em UTC, em que o dia começa no fuso da clínica.</summary>
+    /// <remarks>
+    /// Onde o horário de verão começa à meia-noite, a meia-noite não existe e o dia começa no
+    /// primeiro horário válido. Onde termina à meia-noite, ela acontece duas vezes e vale a primeira.
+    /// </remarks>
+    public DateTimeOffset InicioDoDia(DateOnly dia)
+    {
+        var fuso = TimeZoneInfo.FindSystemTimeZoneById(FusoHorario);
+        var local = dia.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
+        while (fuso.IsInvalidTime(local))
+        {
+            local = local.AddMinutes(15);
+        }
+
+        var deslocamento = fuso.IsAmbiguousTime(local) ? fuso.GetAmbiguousTimeOffsets(local).Max() : fuso.GetUtcOffset(local);
+        return new DateTimeOffset(local, deslocamento).ToUniversalTime();
+    }
+
     private static string Validar(string valor, int tamanhoMaximo, string nomeDoCampo)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(valor, nomeDoCampo);

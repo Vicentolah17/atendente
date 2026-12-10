@@ -204,6 +204,12 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
    curl -X POST http://localhost:5052/clinicas/CLINIC_ID/usuarios -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d '{"email":"staff@example.com","senha":"A_PASSWORD"}'
    ```
 
+   A clinic's monthly report (conversations, leads, appointment requests, handoffs, average response time, messages by Meta category and estimated AI cost), with the month in the clinic's time zone:
+
+   ```bash
+   curl http://localhost:5052/clinicas/CLINIC_ID/relatorios-mensais/2026/11 -H "Authorization: Bearer YOUR_TOKEN"
+   ```
+
    The full list of admin routes is in [docs/arquitetura.md](docs/arquitetura.md) (in Portuguese).
 
 ### Tests

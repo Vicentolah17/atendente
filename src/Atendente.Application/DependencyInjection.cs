@@ -5,6 +5,7 @@ using Atendente.Application.Agente.Ferramentas;
 using Atendente.Application.Conversas;
 using Atendente.Application.Mensageria;
 using Atendente.Application.Recepcao;
+using Atendente.Application.Relatorios;
 using Atendente.Application.Tenancy;
 using Atendente.Application.Uso;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,9 @@ public static class DependencyInjection
 
         // O login da API administrativa.
         services.AddScoped<IEntrar, Entrar>();
+
+        // O relatório do mês de uma clínica, pedido pela API administrativa.
+        services.AddScoped<IGerarRelatorioMensal, GerarRelatorioMensal>();
 
         // Os modelos de prompt são lidos uma vez; montar o prompt não guarda estado.
         services.AddSingleton<PromptBuilder>();

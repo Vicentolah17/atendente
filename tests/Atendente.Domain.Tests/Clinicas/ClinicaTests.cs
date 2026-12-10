@@ -68,6 +68,42 @@ public class ClinicaTests
         Assert.Equal(11, local.Hour);
     }
 
+    [Fact]
+    public void InicioDoDia_FusoDePalmas_MeiaNoiteLocalEhTresDaManhaEmUtc()
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        var inicio = clinica.InicioDoDia(new DateOnly(2026, 11, 1));
+
+        Assert.Equal(new DateTimeOffset(2026, 11, 1, 3, 0, 0, TimeSpan.Zero), inicio);
+        Assert.Equal(TimeSpan.Zero, inicio.Offset);
+    }
+
+    [Fact]
+    public void InicioDoDia_FusoDeTokyo_MeiaNoiteLocalEhDiaAnteriorEmUtc()
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora, "Asia/Tokyo");
+
+        Assert.Equal(new DateTimeOffset(2026, 10, 31, 15, 0, 0, TimeSpan.Zero), clinica.InicioDoDia(new DateOnly(2026, 11, 1)));
+    }
+
+    // Em Cuba o horário de verão começa à meia-noite (00:00 vira 01:00) e termina à 01:00 (que volta para 00:00).
+    [Fact]
+    public void InicioDoDia_MeiaNoiteQueNaoExiste_ComecaNoPrimeiroHorarioValido()
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora, "America/Havana");
+
+        Assert.Equal(new DateTimeOffset(2026, 3, 8, 5, 0, 0, TimeSpan.Zero), clinica.InicioDoDia(new DateOnly(2026, 3, 8)));
+    }
+
+    [Fact]
+    public void InicioDoDia_MeiaNoiteQueAconteceDuasVezes_ValeAPrimeira()
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora, "America/Havana");
+
+        Assert.Equal(new DateTimeOffset(2026, 11, 1, 4, 0, 0, TimeSpan.Zero), clinica.InicioDoDia(new DateOnly(2026, 11, 1)));
+    }
+
     [Theory]
     [InlineData("5563900000002", "5563900000002")]
     [InlineData(" +5563900000002 ", "5563900000002")]
