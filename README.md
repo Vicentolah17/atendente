@@ -195,6 +195,17 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
 
    Every route requires a token except the WhatsApp webhook, `/health` and the login. An admin can open any clinic (`/clinicas/{id}`); a clinic user only their own.
 
+   To onboard a clinic as admin: create it, configure its agent, link its WhatsApp number and create a user for its staff:
+
+   ```bash
+   curl -X POST http://localhost:5052/clinicas -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d '{"nome":"Example Clinic","nicho":"Estética"}'
+   curl -X PUT http://localhost:5052/clinicas/CLINIC_ID/agente -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d '{"nomeDoAgente":"Lia","linkDoAvisoDePrivacidade":"https://example.com/privacy"}'
+   curl -X POST http://localhost:5052/clinicas/CLINIC_ID/numeros-whatsapp -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d '{"phoneNumberId":"PHONE_NUMBER_ID","wabaId":"WABA_ID","accessToken":"META_ACCESS_TOKEN"}'
+   curl -X POST http://localhost:5052/clinicas/CLINIC_ID/usuarios -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d '{"email":"staff@example.com","senha":"A_PASSWORD"}'
+   ```
+
+   The full list of admin routes is in [docs/arquitetura.md](docs/arquitetura.md) (in Portuguese).
+
 ### Tests
 
 Docker must be running: the integration tests start a disposable PostgreSQL container with [Testcontainers](https://dotnet.testcontainers.org/) and apply the migrations to it.

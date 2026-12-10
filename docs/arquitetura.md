@@ -413,8 +413,26 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
 - O token leva o id do usuário (`sub`), o papel (`role`) e, no papel Clinica, a clínica (`clinica_id`). `GET /auth/eu` devolve esses dados.
 - Fechado por padrão: toda rota exige token, menos o webhook do WhatsApp (que tem a assinatura da Meta), `/health` e o login.
 - Rotas de dados de uma clínica ficam em `clinicas/{clinicaId}/...`. Um filtro define o tenant da requisição pela rota: o Admin acessa qualquer clínica, o usuário da clínica só a dele (outra clínica: 403). Daí em diante valem o filtro global e o interceptor, como no worker.
-- O primeiro Admin é criado na subida a partir de `AdminInicial:Email` e `AdminInicial:Senha`, se ainda não existe nenhum. Os usuários das clínicas entram com o cadastro de clínicas (passo 5.2); em desenvolvimento, o seed cria um por clínica fictícia.
+- O primeiro Admin é criado na subida a partir de `AdminInicial:Email` e `AdminInicial:Senha`, se ainda não existe nenhum. Os usuários das clínicas são criados pelo Admin (`POST /clinicas/{id}/usuarios`); em desenvolvimento, o seed cria um por clínica fictícia.
 - Chave de assinatura (`Autenticacao:ChaveDeAssinatura`, pelo menos 32 caracteres) validada na subida: sem ela, a Api não sobe.
+
+#### Cadastro de clínicas
+
+| Rota | Quem | O que faz |
+|---|---|---|
+| `GET /clinicas` | Admin | Lista as clínicas por nome. |
+| `POST /clinicas` | Admin | Cria a clínica, ativa. Nome e nicho obrigatórios; fuso vazio vira `America/Araguaina`. |
+| `GET /clinicas/{id}` | Admin e a própria clínica | Cadastro completo, configuração do agente e números (sem token). |
+| `PUT /clinicas/{id}` | Admin | Troca o cadastro inteiro: nome, nicho, fuso, endereço, convênios e telefone da recepção. O que vier vazio fica vazio. |
+| `PUT /clinicas/{id}/agente` | Admin | Configuração do agente: nome, tom, regras extras, modelo, limite de tokens, link do aviso de privacidade e agenda. |
+| `POST /clinicas/{id}/suspender` e `/reativar` | Admin | Clínica suspensa não é atendida: o webhook ignora as mensagens dela. |
+| `POST /clinicas/{id}/numeros-whatsapp` | Admin | Liga um número do WhatsApp Business com o token da Cloud API, guardado criptografado. Número já ligado a uma clínica: 409. |
+| `PUT /clinicas/{id}/numeros-whatsapp/{phoneNumberId}/token` | Admin | Troca o token do número. |
+| `GET` e `POST /clinicas/{id}/usuarios` | Admin | Lista e cria usuários do papel Clinica. E-mail já usado: 409. |
+
+- Validação: campo obrigatório ou longo demais volta 400 pela validação do ASP.NET Core; o que só o domínio sabe conferir (fuso IANA, telefone, link https, ids só com dígitos) também volta 400, com o nome do campo.
+- Enums entram e saem como texto (`"Ativa"`, `"Solicitacao"`).
+- Token da Meta e senha só entram: nenhuma resposta devolve os dois.
 - Limite de requisições por paciente e por clínica.
 - Prompt injection: as ferramentas só leem dados do tenant atual, nenhuma ferramenta executa ação destrutiva e a resposta tem tamanho máximo.
 

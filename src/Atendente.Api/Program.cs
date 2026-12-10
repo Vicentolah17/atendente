@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Atendente.Api.Autenticacao;
 using Atendente.Api.Controllers;
@@ -94,7 +95,9 @@ try
         });
     });
 
-    builder.Services.AddControllers();
+    // Enums entram e saem como texto ("Ativa", "Solicitacao"), não como número.
+    builder.Services.AddControllers()
+        .AddJsonOptions(json => json.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
     builder.Services.AddScoped<ValidarAssinaturaWhatsAppFilter>();
     builder.Services.AddOpenApi();
 
