@@ -7,6 +7,7 @@ internal static class ModelosDePrompt
 {
     public const string Base = "base.md";
     public const string Exemplos = "exemplos.md";
+    public const string Resumo = "resumo.md";
 
     public static string Ler(string arquivo)
     {

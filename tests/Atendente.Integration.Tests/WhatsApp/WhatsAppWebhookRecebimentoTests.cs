@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Atendente.Domain.Mensageria;
+using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,6 +25,18 @@ public class WhatsAppWebhookRecebimentoTests(ApiComPostgresFactory api)
         Assert.Equal(StatusMensagemEntrada.Pendente, gravada.Status);
         Assert.Equal(0, gravada.Tentativas);
         Assert.Equal("Quero agendar", JsonNode.Parse(gravada.PayloadBruto)!["messages"]![0]!["text"]!["body"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Receber_MensagemDeTexto_GravaQuemMandouEEsperaParaAgrupar()
+    {
+        var wamid = NovoWamid();
+
+        await Enviar(WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto(wamid, "Oi")));
+
+        var gravada = Assert.Single(await BuscarNaFila(wamid));
+        Assert.Equal(WebhookDeTeste.Remetente, gravada.Remetente);
+        Assert.Equal(gravada.CriadaEm + new FilaOptions().EsperaParaAgrupar, gravada.ProximoProcessamentoEm);
     }
 
     [Fact]

@@ -132,7 +132,7 @@ public class PromptBuilderTests
     {
         var paciente = NovoPaciente();
         var conversa = ConversaEmAtendimento(paciente);
-        conversa.AtualizarResumo("Perguntou o valor da limpeza de pele e prefere sábado de manhã.");
+        conversa.AtualizarResumo("Perguntou o valor da limpeza de pele e prefere sábado de manhã.", Agora);
 
         var prompt = Montar(paciente: paciente, conversa: conversa);
 

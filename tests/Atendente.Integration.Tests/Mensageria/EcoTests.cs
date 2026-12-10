@@ -25,7 +25,7 @@ public class EcoTests(ApiComPostgresFactory postgres)
     {
         var meta = new MetaFalsa(HttpStatusCode.OK, RespostaDeSucesso);
         var fila = await CriarFilaComEco(meta);
-        var wamid = await fila.EnfileirarAsync("Vocês atendem sábado?");
+        var wamid = await fila.EnfileirarAsync("Vocês atendem sábado?", remetente: WebhookDeTeste.Remetente);
 
         await fila.Servicos.GetRequiredService<ProcessadorDaFila>().ProcessarProximaAsync(TestContext.Current.CancellationToken);
 

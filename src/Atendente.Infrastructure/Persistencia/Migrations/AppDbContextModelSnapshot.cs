@@ -56,6 +56,10 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(4000)")
                         .HasColumnName("resumo");
 
+                    b.Property<DateTimeOffset?>("ResumoAte")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resumo_ate");
+
                     b.Property<DateTimeOffset?>("TransferidaParaHumanoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("transferida_para_humano_em");
@@ -517,6 +521,12 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("proximo_processamento_em");
 
+                    b.Property<string>("Remetente")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("remetente");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -541,15 +551,15 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.HasKey("Id")
                         .HasName("pk_mensagens_entrada");
 
-                    b.HasIndex("ClinicaId")
-                        .HasDatabaseName("ix_mensagens_entrada_clinica_id");
-
                     b.HasIndex("Wamid")
                         .IsUnique()
                         .HasDatabaseName("ix_mensagens_entrada_wamid");
 
                     b.HasIndex("Status", "ProximoProcessamentoEm")
                         .HasDatabaseName("ix_mensagens_entrada_status_proximo_processamento_em");
+
+                    b.HasIndex("ClinicaId", "Remetente", "Status")
+                        .HasDatabaseName("ix_mensagens_entrada_clinica_id_remetente_status");
 
                     b.ToTable("mensagens_entrada", (string)null);
                 });

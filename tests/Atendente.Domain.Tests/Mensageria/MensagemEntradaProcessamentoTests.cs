@@ -139,5 +139,5 @@ public class MensagemEntradaProcessamentoTests
     }
 
     private static MensagemEntrada NovaMensagem() =>
-        MensagemEntrada.Criar(ClinicaId, "wamid.ficticio-0001", """{"messages":[]}""", Agora);
+        MensagemEntrada.Criar(ClinicaId, "wamid.ficticio-0001", "5563999990001", """{"messages":[]}""", Agora);
 }

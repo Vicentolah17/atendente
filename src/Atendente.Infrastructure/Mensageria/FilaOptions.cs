@@ -28,6 +28,20 @@ public sealed class FilaOptions
     /// </summary>
     [Range(typeof(TimeSpan), "00:00:30", "01:00:00")]
     public TimeSpan TempoLimiteDeProcessamento { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Quanto esperar por mais mensagens do mesmo paciente antes de responder. Cada mensagem nova
+    /// recomeça a espera do grupo, até <see cref="EsperaMaximaDoGrupo"/>.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:00", "00:00:30")]
+    public TimeSpan EsperaParaAgrupar { get; init; } = TimeSpan.FromSeconds(4);
+
+    /// <summary>
+    /// Limite da espera, contado da primeira mensagem do grupo: quem escreve sem parar também
+    /// recebe resposta.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:00", "00:02:00")]
+    public TimeSpan EsperaMaximaDoGrupo { get; init; } = TimeSpan.FromSeconds(15);
 }
 
 [OptionsValidator]

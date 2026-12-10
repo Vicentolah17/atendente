@@ -80,7 +80,7 @@ public class ModeloDoAtendimentoTests(ApiComPostgresFactory postgres)
         paciente.AvancarNoFunil(EtapaFunil.Qualificado);
         var conversa = Conversa.Iniciar(paciente, Agora);
         conversa.RegistrarMensagemDoPaciente(Agora);
-        conversa.AtualizarResumo("Quer saber o valor da limpeza de pele.");
+        conversa.AtualizarResumo("Quer saber o valor da limpeza de pele.", Agora);
         var recebida = Mensagem.CriarRecebida(conversa, "wamid.recebida-0001", "text", "Quanto custa a limpeza de pele?", Agora);
         var enviada = Mensagem.CriarTextoEnviado("wamid.enviada-0001", "A limpeza de pele custa *R$ 150,00*.", Agora.AddSeconds(5), conversa);
         enviada.RegistrarTokens(1200, 85);

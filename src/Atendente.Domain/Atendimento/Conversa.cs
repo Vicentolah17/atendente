@@ -33,6 +33,12 @@ public sealed class Conversa : IPertenceAClinica
     /// <summary>Resumo do que já foi conversado, para o agente não depender do histórico inteiro.</summary>
     public string? Resumo { get; private set; }
 
+    /// <summary>
+    /// Até qual mensagem o resumo cobre: as mensagens criadas até este instante já estão nele e
+    /// não voltam inteiras para a IA. Vazio enquanto não há resumo.
+    /// </summary>
+    public DateTimeOffset? ResumoAte { get; private set; }
+
     public DateTimeOffset? TransferidaParaHumanoEm { get; private set; }
 
     public DateTimeOffset IniciadaEm { get; private set; }
@@ -133,13 +139,22 @@ public sealed class Conversa : IPertenceAClinica
     public void EncerrarPorInatividade(DateTimeOffset agora) =>
         IrPara(EstadoConversa.Encerrada, MotivoTransicao.Inatividade, agora);
 
-    public void AtualizarResumo(string resumo)
+    /// <summary>Troca o resumo por um que cobre as mensagens até <paramref name="ate"/>.</summary>
+    /// <param name="ate">Quando foi criada a última mensagem resumida. Nunca volta para trás.</param>
+    public void AtualizarResumo(string resumo, DateTimeOffset ate)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(resumo);
         var limpo = resumo.Trim();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limpo.Length, TamanhoMaximoResumo, nameof(resumo));
 
+        var ateUtc = ate.ToUniversalTime();
+        if (ResumoAte is { } anterior && ateUtc < anterior)
+        {
+            throw new ArgumentException($"O resumo já cobre até {anterior:O}; não pode voltar para {ateUtc:O}.", nameof(ate));
+        }
+
         Resumo = limpo;
+        ResumoAte = ateUtc;
     }
 
     /// <summary>Único caminho para mudar o estado: confere a máquina de estados e registra a transição.</summary>

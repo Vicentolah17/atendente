@@ -76,6 +76,28 @@ public class ProcessarMensagemRecebidaTests(ApiComPostgresFactory postgres)
     }
 
     [Fact]
+    public async Task ExecutarAsync_GrupoDeMensagens_RespondeUmaVezComOsTextosNaOrdem()
+    {
+        var fila = await CriarFila();
+        var audio = new MensagemRecebida("wamid.ficticio-0002", "123456789012345", "5563900000001", "audio", Texto: null);
+
+        await Executar(fila, Texto("Oi"), audio, Texto("quanto custa a limpeza de pele?"));
+
+        Assert.Equal("Oi\nquanto custa a limpeza de pele?", Assert.Single(_whatsApp.Enviadas).Texto);
+        Assert.Single(await Mensagens(fila));
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_GrupoDeRemetentesDiferentes_LancaArgumentException()
+    {
+        var fila = await CriarFila();
+        var deOutro = new MensagemRecebida("wamid.ficticio-0002", "123456789012345", "5563900000002", "text", "Oi");
+
+        await Assert.ThrowsAsync<ArgumentException>(() => Executar(fila, Texto("Oi"), deOutro));
+        Assert.Empty(_whatsApp.Enviadas);
+    }
+
+    [Fact]
     public async Task ExecutarAsync_EnvioFalha_DeixaAExcecaoSubirSemRegistrar()
     {
         var fila = await CriarFila();
@@ -97,11 +119,11 @@ public class ProcessarMensagemRecebidaTests(ApiComPostgresFactory postgres)
         return fila;
     }
 
-    private static async Task Executar(FilaDeTeste fila, MensagemRecebida mensagem)
+    private static async Task Executar(FilaDeTeste fila, params MensagemRecebida[] mensagens)
     {
         await using var escopo = fila.CriarEscopoDaClinica();
         await escopo.ServiceProvider.GetRequiredService<IProcessarMensagemRecebida>()
-            .ExecutarAsync(mensagem, TestContext.Current.CancellationToken);
+            .ExecutarAsync(mensagens, TestContext.Current.CancellationToken);
     }
 
     private static async Task<List<Mensagem>> Mensagens(FilaDeTeste fila)

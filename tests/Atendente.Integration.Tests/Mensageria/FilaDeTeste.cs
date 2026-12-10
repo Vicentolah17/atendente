@@ -88,23 +88,35 @@ internal sealed class FilaDeTeste
     /// <summary>
     /// Grava uma mensagem de texto como o webhook gravaria, com o payload no formato real.
     /// Sem clínica informada, vai para a clínica de teste, pelo número dela.
+    /// Sem remetente informado, cada mensagem vem de um paciente diferente e é processada sozinha;
+    /// para testar o agrupamento, passe o mesmo remetente e a espera.
     /// </summary>
     public async Task<string> EnfileirarAsync(
         string texto = "Oi",
         DateTimeOffset? quando = null,
         Guid? clinicaId = null,
-        string phoneNumberId = WebhookDeTeste.PhoneNumberId)
+        string phoneNumberId = WebhookDeTeste.PhoneNumberId,
+        string? remetente = null,
+        TimeSpan esperaParaAgrupar = default,
+        TimeSpan? esperaMaxima = null)
     {
         var wamid = $"wamid.teste-{Guid.NewGuid():N}";
-        var webhook = WebhookDeTeste.ComMensagensDoNumero(phoneNumberId, WebhookDeTeste.MensagemDeTexto(wamid, texto));
+        remetente ??= NovoRemetente();
+        var webhook = WebhookDeTeste.ComMensagensDoNumero(phoneNumberId, WebhookDeTeste.MensagemDeTexto(wamid, texto, remetente));
         var payload = Assert.Single(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook))).Payload;
 
         await using var escopo = Servicos.CreateAsyncScope();
         var fila = escopo.ServiceProvider.GetRequiredService<FilaDeEntrada>();
-        await fila.EnfileirarAsync(MensagemEntrada.Criar(clinicaId ?? ClinicaId, wamid, payload, quando ?? Relogio.GetUtcNow()), TestContext.Current.CancellationToken);
+        var mensagem = MensagemEntrada.Criar(
+            clinicaId ?? ClinicaId, wamid, remetente, payload, quando ?? Relogio.GetUtcNow(), esperaParaAgrupar);
+        await fila.EnfileirarAsync(mensagem, esperaMaxima ?? TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
 
         return wamid;
     }
+
+    /// <summary>Um wa_id fictício que nenhum outro teste usa.</summary>
+    public static string NovoRemetente() =>
+        "55639" + Random.Shared.NextInt64(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     public async Task<MensagemEntrada> BuscarAsync(string wamid)
     {
@@ -133,9 +145,16 @@ internal sealed class CasoDeUsoFalso : IProcessarMensagemRecebida
 
     public Exception? FalharCom { get; set; }
 
-    public async Task ExecutarAsync(MensagemRecebida mensagem, CancellationToken cancellationToken)
+    /// <summary>Cada grupo recebido, para os testes de agrupamento.</summary>
+    public ConcurrentQueue<IReadOnlyList<MensagemRecebida>> Grupos { get; } = new();
+
+    public async Task ExecutarAsync(IReadOnlyList<MensagemRecebida> mensagens, CancellationToken cancellationToken)
     {
-        Recebidas.Enqueue(mensagem);
+        Grupos.Enqueue(mensagens);
+        foreach (var mensagem in mensagens)
+        {
+            Recebidas.Enqueue(mensagem);
+        }
 
         // Uma pausa curta deixa o teste de concorrência mais realista: o worker segura a mensagem por um tempo.
         await Task.Delay(TimeSpan.FromMilliseconds(5), cancellationToken);

@@ -207,7 +207,7 @@ public class IsolamentoEntreClinicasTests(ApiComPostgresFactory postgres)
         await using (var escopo = cenario.Fila.CriarEscopoDaClinica(cenario.ClinicaA))
         {
             await Assert.ThrowsAsync<FalhaNoEnvioException>(() => escopo.ServiceProvider
-                .GetRequiredService<IProcessarMensagemRecebida>().ExecutarAsync(mensagem, Cancelamento));
+                .GetRequiredService<IProcessarMensagemRecebida>().ExecutarAsync([mensagem], Cancelamento));
         }
 
         Assert.Empty(cenario.Meta.Envios);

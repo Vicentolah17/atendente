@@ -67,6 +67,25 @@ public class NotificacaoWebhookTests
     }
 
     [Fact]
+    public void ExtrairMensagens_UmaMensagemDeTexto_TrazQuemMandou()
+    {
+        var webhook = WebhookDeTeste.ComMensagens(WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001", remetente: "5563900000077"));
+
+        Assert.Equal("5563900000077", Assert.Single(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook))).Remetente);
+    }
+
+    [Fact]
+    public void ExtrairMensagens_MensagemSemFrom_EhIgnorada()
+    {
+        var webhook = WebhookDeTeste.ComMensagens(
+            """{"id":"wamid.sem-from","type":"text","text":{"body":"sem remetente"}}""",
+            WebhookDeTeste.MensagemDeTexto("wamid.ficticio-0001"));
+
+        var mensagem = Assert.Single(NotificacaoWebhook.ExtrairMensagens(JsonNode.Parse(webhook)));
+        Assert.Equal("wamid.ficticio-0001", mensagem.Wamid);
+    }
+
+    [Fact]
     public void ExtrairMensagens_MensagemSemId_EhIgnorada()
     {
         var webhook = WebhookDeTeste.ComMensagens(

@@ -160,12 +160,12 @@ Nome e tom do agente, regras específicas, procedimentos, valores, horários, en
 | `Procedimento` | Nome, descrição, tipo de preço (fixo, a partir de, sob avaliação), valor, duração, ativo. |
 | `HorarioFuncionamento` | Dia da semana, abertura, fechamento. |
 | `Paciente` | Telefone (`wa_id`), nome, origem do contato, data do primeiro contato, aceite do aviso de privacidade, etapa do funil, interesse, urgência (baixa, média, alta). |
-| `Conversa` | Paciente, estado, janela de 24h aberta até, resumo da conversa, transferida para humano em. |
+| `Conversa` | Paciente, estado, janela de 24h aberta até, resumo da conversa e até qual mensagem ele cobre, transferida para humano em. |
 | `Mensagem` | Conversa, direção (entrada ou saída), tipo, conteúdo, `wamid` (id da Meta), status de entrega, tokens usados, criada em. |
 | `SolicitacaoAgendamento` | Paciente, procedimento, preferência de data e período, observação, status (Pendente, Confirmada, Cancelada). |
 | `Handoff` | Conversa, motivo, criado em, resolvido em. |
 | `UsoMensal` | Clínica, mês, conversas, mensagens por categoria da Meta, tokens de entrada e saída, custo estimado. |
-| `MensagemEntrada` (fila) | Payload bruto, `wamid`, `ClinicaId`, status (Pendente, Processando, Processada, Falhou), tentativas, próximo processamento. |
+| `MensagemEntrada` (fila) | Payload bruto, `wamid`, `ClinicaId`, remetente (`wa_id`), status (Pendente, Processando, Processada, Falhou), tentativas, próximo processamento. |
 
 ## 7. Máquina de estados da conversa
 
@@ -219,6 +219,23 @@ A tabela fica no código em `MaquinaDeEstadosDaConversa`. A `Conversa` só muda 
 9. Executa as ferramentas pedidas pela IA, devolve o resultado e repete até a resposta final, com limite de iterações.
 10. Envia a resposta pela Cloud API e grava a mensagem de saída com tokens usados.
 11. Webhooks de status (enviada, entregue, lida, falhou) atualizam a mensagem.
+
+### Agrupamento
+
+- A mensagem entra na fila com uma espera curta (`Fila:EsperaParaAgrupar`, 4 s por padrão) antes de poder ser processada.
+- Cada mensagem nova do mesmo paciente, na mesma clínica, recomeça a espera das que ainda estão pendentes. A espera nunca passa de `Fila:EsperaMaximaDoGrupo` (15 s por padrão) contada da primeira mensagem: quem escreve sem parar também recebe resposta.
+- Quando uma mensagem fica pronta, o worker reserva junto as outras pendentes do mesmo paciente e entrega o grupo inteiro, na ordem de chegada, ao caso de uso. Uma resposta só para todas.
+- O grupo é concluído ou falha junto. Na nova tentativa, as mensagens voltam a sair juntas, com as que chegaram nesse meio-tempo.
+- A espera nunca adianta uma mensagem: se ela aguarda nova tentativa depois de uma falha, a mensagem nova não a antecipa.
+
+### Histórico e resumo
+
+- A IA recebe as mensagens da conversa em turnos de paciente e atendente. Mensagens seguidas do mesmo lado ficam num turno só.
+- Áudio, imagem e outros arquivos viram uma descrição ("o paciente mandou um áudio"). O agente só lê texto e pede para o paciente escrever.
+- As mensagens antigas viram o resumo da conversa, que vai na camada de contexto do prompt. O resumo é refeito em lote: quando passam de 30 mensagens fora dele, as mais antigas entram no resumo e ficam as 20 mais recentes, começando sempre numa mensagem do paciente.
+- O resumo é feito pela IA com um prompt próprio (`prompts/resumo.md`): fatos da conversa, em terceira pessoa, sem diagnóstico, telefone, documentos nem dados de pagamento.
+- A conversa guarda até qual mensagem o resumo cobre. Essas mensagens não voltam inteiras para a IA.
+- Se o resumo falhar, o antigo continua valendo e a IA recebe mais mensagens desta vez. Os tokens gastos no resumo entram no uso da clínica.
 
 ### Falhas
 

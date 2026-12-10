@@ -6,9 +6,10 @@ using Atendente.Domain.Mensageria;
 namespace Atendente.Infrastructure.WhatsApp.Webhook;
 
 /// <summary>
-/// Mensagem tirada de um webhook: o número da clínica que recebeu, o wamid e o JSON que vai para a fila.
+/// Mensagem tirada de um webhook: o número da clínica que recebeu, o wamid, quem mandou (wa_id)
+/// e o JSON que vai para a fila.
 /// </summary>
-public sealed record MensagemDoWebhook(string PhoneNumberId, string Wamid, string Payload);
+public sealed record MensagemDoWebhook(string PhoneNumberId, string Wamid, string Remetente, string Payload);
 
 /// <summary>Status de entrega e o número da clínica que enviou a mensagem.</summary>
 public sealed record StatusDoWebhook(string PhoneNumberId, StatusRecebido Status);
@@ -27,7 +28,8 @@ public static class NotificacaoWebhook
     /// Para cada mensagem, devolve o "value" original com só aquela mensagem dentro.
     /// Assim o worker recebe junto o metadata (phone_number_id) e o contato de quem mandou.
     /// Webhooks de status de entrega trazem value.statuses, não messages, e ficam de fora.
-    /// Sem metadata.phone_number_id não há como saber a clínica, e a mensagem também fica de fora.
+    /// Sem metadata.phone_number_id não há como saber a clínica, e sem from não há para quem responder:
+    /// nos dois casos a mensagem fica de fora.
     /// </summary>
     public static IReadOnlyList<MensagemDoWebhook> ExtrairMensagens(JsonNode? notificacao)
     {
@@ -38,9 +40,10 @@ public static class NotificacaoWebhook
             foreach (var mensagem in Itens(value[CampoMensagens]))
             {
                 var wamid = LerTexto(mensagem?["id"]);
-                if (!string.IsNullOrWhiteSpace(wamid))
+                var remetente = LerTexto(mensagem?["from"]);
+                if (!string.IsNullOrWhiteSpace(wamid) && !string.IsNullOrWhiteSpace(remetente))
                 {
-                    mensagens.Add(new MensagemDoWebhook(phoneNumberId, wamid, RecortarValue(value, mensagem!)));
+                    mensagens.Add(new MensagemDoWebhook(phoneNumberId, wamid, remetente, RecortarValue(value, mensagem!)));
                 }
             }
         }

@@ -22,6 +22,8 @@ internal sealed class MensagemEntradaConfiguration : IEntityTypeConfiguration<Me
         // e o banco recusa o mesmo wamid pela segunda vez.
         builder.HasIndex(m => m.Wamid).IsUnique();
 
+        builder.Property(m => m.Remetente).HasMaxLength(MensagemEntrada.TamanhoMaximoRemetente);
+
         builder.Property(m => m.PayloadBruto).HasColumnType("jsonb");
 
         // Texto em vez de número: quem consulta o banco lê "Pendente", não 0.
@@ -31,5 +33,8 @@ internal sealed class MensagemEntradaConfiguration : IEntityTypeConfiguration<Me
 
         // O worker procura mensagens pendentes, ou com reserva vencida, cuja hora de processar já chegou.
         builder.HasIndex(m => new { m.Status, m.ProximoProcessamentoEm });
+
+        // Agrupamento: as outras mensagens do mesmo paciente na mesma clínica.
+        builder.HasIndex(m => new { m.ClinicaId, m.Remetente, m.Status });
     }
 }

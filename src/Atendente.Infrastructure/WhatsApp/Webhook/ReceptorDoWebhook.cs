@@ -2,9 +2,11 @@ using System.Text.Json.Nodes;
 using Atendente.Application.Mensageria;
 using Atendente.Application.Tenancy;
 using Atendente.Domain.Mensageria;
+using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.Persistencia;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Atendente.Infrastructure.WhatsApp.Webhook;
 
@@ -17,6 +19,7 @@ public sealed class ReceptorDoWebhook(
     FilaDeEntrada fila,
     IServiceScopeFactory escopos,
     TimeProvider relogio,
+    IOptions<FilaOptions> opcoesDaFila,
     ILogger<ReceptorDoWebhook> logger)
 {
     public async Task ReceberAsync(JsonNode? notificacao, CancellationToken cancellationToken)
@@ -52,8 +55,9 @@ public sealed class ReceptorDoWebhook(
                 continue;
             }
 
-            var entrada = MensagemEntrada.Criar(clinica.ClinicaId, mensagem.Wamid, mensagem.Payload, agora);
-            if (await fila.EnfileirarAsync(entrada, cancellationToken))
+            var entrada = MensagemEntrada.Criar(
+                clinica.ClinicaId, mensagem.Wamid, mensagem.Remetente, mensagem.Payload, agora, opcoesDaFila.Value.EsperaParaAgrupar);
+            if (await fila.EnfileirarAsync(entrada, opcoesDaFila.Value.EsperaMaximaDoGrupo, cancellationToken))
             {
                 novas++;
             }

@@ -12,6 +12,8 @@ public sealed class MensagemEntrada
 {
     public const int TamanhoMaximoWamid = 256;
 
+    public const int TamanhoMaximoRemetente = 20;
+
     public const int TamanhoMaximoErro = 2000;
 
     public Guid Id { get; private set; }
@@ -21,6 +23,12 @@ public sealed class MensagemEntrada
 
     /// <summary>Id da mensagem na Meta. Único: a Meta reenvia o mesmo webhook se não recebe 200 a tempo.</summary>
     public string Wamid { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// O wa_id de quem mandou. Mensagens seguidas do mesmo remetente na mesma clínica são
+    /// respondidas juntas (veja o agrupamento na fila).
+    /// </summary>
+    public string Remetente { get; private set; } = string.Empty;
 
     /// <summary>JSON da mensagem como a Meta mandou, sem interpretação. Serve para reprocessar e investigar.</summary>
     public string PayloadBruto { get; private set; } = string.Empty;
@@ -44,7 +52,16 @@ public sealed class MensagemEntrada
     {
     }
 
-    public static MensagemEntrada Criar(Guid clinicaId, string wamid, string payloadBruto, DateTimeOffset agora)
+    /// <param name="esperaParaAgrupar">
+    /// Quanto esperar antes de a mensagem poder ser processada, para juntar as que o paciente mandar em seguida.
+    /// </param>
+    public static MensagemEntrada Criar(
+        Guid clinicaId,
+        string wamid,
+        string remetente,
+        string payloadBruto,
+        DateTimeOffset agora,
+        TimeSpan esperaParaAgrupar = default)
     {
         if (clinicaId == Guid.Empty)
         {
@@ -54,6 +71,9 @@ public sealed class MensagemEntrada
         ArgumentException.ThrowIfNullOrWhiteSpace(wamid);
         ArgumentException.ThrowIfNullOrWhiteSpace(payloadBruto);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(wamid.Length, TamanhoMaximoWamid, nameof(wamid));
+        ArgumentException.ThrowIfNullOrWhiteSpace(remetente);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(remetente.Length, TamanhoMaximoRemetente, nameof(remetente));
+        ArgumentOutOfRangeException.ThrowIfLessThan(esperaParaAgrupar, TimeSpan.Zero, nameof(esperaParaAgrupar));
 
         // O Postgres guarda timestamptz em UTC; o Npgsql recusa offsets diferentes de zero.
         var agoraUtc = agora.ToUniversalTime();
@@ -63,10 +83,11 @@ public sealed class MensagemEntrada
             Id = Guid.CreateVersion7(agoraUtc),
             ClinicaId = clinicaId,
             Wamid = wamid,
+            Remetente = remetente,
             PayloadBruto = payloadBruto,
             Status = StatusMensagemEntrada.Pendente,
             Tentativas = 0,
-            ProximoProcessamentoEm = agoraUtc,
+            ProximoProcessamentoEm = agoraUtc + esperaParaAgrupar,
             CriadaEm = agoraUtc,
             AtualizadaEm = agoraUtc,
         };

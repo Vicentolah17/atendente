@@ -61,11 +61,31 @@ public class ConversaTests
     public void AtualizarResumo_TextoValido_SubstituiOResumoAnterior()
     {
         var conversa = NovaConversa();
-        conversa.AtualizarResumo("Perguntou sobre limpeza de pele.");
+        conversa.AtualizarResumo("Perguntou sobre limpeza de pele.", Agora);
 
-        conversa.AtualizarResumo("  Perguntou sobre limpeza de pele e quer horário à tarde. ");
+        conversa.AtualizarResumo("  Perguntou sobre limpeza de pele e quer horário à tarde. ", Agora.AddMinutes(10));
 
         Assert.Equal("Perguntou sobre limpeza de pele e quer horário à tarde.", conversa.Resumo);
+        Assert.Equal(Agora.AddMinutes(10), conversa.ResumoAte);
+    }
+
+    [Fact]
+    public void AtualizarResumo_CobrindoMenosQueOAnterior_LancaArgumentException()
+    {
+        var conversa = NovaConversa();
+        conversa.AtualizarResumo("Perguntou sobre limpeza de pele.", Agora.AddMinutes(10));
+
+        Assert.Throws<ArgumentException>(() => conversa.AtualizarResumo("Resumo mais antigo.", Agora));
+        Assert.Equal(Agora.AddMinutes(10), conversa.ResumoAte);
+    }
+
+    [Fact]
+    public void Iniciar_ConversaNova_ComecaSemResumo()
+    {
+        var conversa = NovaConversa();
+
+        Assert.Null(conversa.Resumo);
+        Assert.Null(conversa.ResumoAte);
     }
 
     [Fact]
@@ -73,7 +93,7 @@ public class ConversaTests
     {
         var resumo = new string('a', Conversa.TamanhoMaximoResumo + 1);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => NovaConversa().AtualizarResumo(resumo));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NovaConversa().AtualizarResumo(resumo, Agora));
     }
 
     private static Conversa NovaConversa() =>

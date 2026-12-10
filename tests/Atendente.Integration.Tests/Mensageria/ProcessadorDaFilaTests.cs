@@ -25,7 +25,7 @@ public class ProcessadorDaFilaTests(ApiComPostgresFactory postgres)
     public async Task ProcessarProximaAsync_MensagemPendente_EntregaAoCasoDeUsoEMarcaProcessada()
     {
         var fila = await FilaDeTeste.CriarAsync(postgres);
-        var wamid = await fila.EnfileirarAsync("Quero marcar uma consulta");
+        var wamid = await fila.EnfileirarAsync("Quero marcar uma consulta", remetente: WebhookDeTeste.Remetente);
 
         Assert.True(await Processador(fila).ProcessarProximaAsync(Cancelamento));
 
@@ -150,7 +150,7 @@ public class ProcessadorDaFilaTests(ApiComPostgresFactory postgres)
         {
             var payload = $$"""{"metadata":{"phone_number_id":"123"},"messages":[{"id":"{{wamid}}","type":"text"}]}""";
             await escopo.ServiceProvider.GetRequiredService<FilaDeEntrada>()
-                .EnfileirarAsync(MensagemEntrada.Criar(fila.ClinicaId, wamid, payload, FilaDeTeste.Inicio), Cancelamento);
+                .EnfileirarAsync(MensagemEntrada.Criar(fila.ClinicaId, wamid, FilaDeTeste.NovoRemetente(), payload, FilaDeTeste.Inicio), TimeSpan.Zero, Cancelamento);
         }
 
         await Processador(fila).ProcessarProximaAsync(Cancelamento);
@@ -191,8 +191,8 @@ public class ProcessadorDaFilaTests(ApiComPostgresFactory postgres)
     private static async Task ReservarSemTerminar(FilaDeTeste fila)
     {
         await using var escopo = fila.Servicos.CreateAsyncScope();
-        var reservada = await escopo.ServiceProvider.GetRequiredService<FilaDeEntrada>()
-            .ReservarProximaAsync(fila.Relogio.GetUtcNow(), TimeSpan.FromMinutes(5), Cancelamento);
-        Assert.NotNull(reservada);
+        var reservadas = await escopo.ServiceProvider.GetRequiredService<FilaDeEntrada>()
+            .ReservarProximoGrupoAsync(fila.Relogio.GetUtcNow(), TimeSpan.FromMinutes(5), Cancelamento);
+        Assert.NotEmpty(reservadas);
     }
 }

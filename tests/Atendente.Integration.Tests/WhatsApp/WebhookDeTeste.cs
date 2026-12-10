@@ -31,8 +31,10 @@ internal static class WebhookDeTeste
         return await client.SendAsync(requisicao, TestContext.Current.CancellationToken);
     }
 
-    public static string MensagemDeTexto(string wamid, string texto = "Oi, queria marcar uma consulta") =>
-        $$$"""{"from":"5563900000001","id":"{{{wamid}}}","timestamp":"1765200000","type":"text","text":{"body":"{{{texto}}}"}}""";
+    public const string Remetente = "5563900000001";
+
+    public static string MensagemDeTexto(string wamid, string texto = "Oi, queria marcar uma consulta", string remetente = Remetente) =>
+        $$$"""{"from":"{{{remetente}}}","id":"{{{wamid}}}","timestamp":"1765200000","type":"text","text":{"body":"{{{texto}}}"}}""";
 
     /// <summary>Um webhook com uma entry e uma change, levando as mensagens dadas.</summary>
     public static string ComMensagens(params string[] mensagens) => ComMensagensDoNumero(PhoneNumberId, mensagens);

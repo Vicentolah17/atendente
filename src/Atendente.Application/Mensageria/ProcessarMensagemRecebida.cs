@@ -16,23 +16,32 @@ public sealed class ProcessarMensagemRecebida(
     TimeProvider relogio,
     ILogger<ProcessarMensagemRecebida> logger) : IProcessarMensagemRecebida
 {
-    public async Task ExecutarAsync(MensagemRecebida mensagem, CancellationToken cancellationToken)
+    public async Task ExecutarAsync(IReadOnlyList<MensagemRecebida> mensagens, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(mensagem.Texto))
+        ArgumentOutOfRangeException.ThrowIfZero(mensagens.Count, nameof(mensagens));
+        var primeira = mensagens[0];
+        if (mensagens.Any(m => m.Remetente != primeira.Remetente || m.PhoneNumberId != primeira.PhoneNumberId))
         {
-            // Áudio, imagem, figurinha...: o eco só sabe repetir texto.
-            logger.LogInformation("Mensagem {Wamid} do tipo {Tipo} ignorada pelo eco", mensagem.Wamid, mensagem.Tipo);
+            throw new ArgumentException("Um grupo só pode ter mensagens de um remetente para um número.", nameof(mensagens));
+        }
+
+        // Áudio, imagem, figurinha...: o eco só sabe repetir texto.
+        var textos = mensagens.Where(m => !string.IsNullOrWhiteSpace(m.Texto)).Select(m => m.Texto!).ToList();
+        if (textos.Count == 0)
+        {
+            logger.LogInformation("Grupo de {Quantidade} mensagens sem texto ignorado pelo eco", mensagens.Count);
             return;
         }
 
-        // Responde pelo mesmo número da clínica que recebeu a mensagem.
-        var wamidDaResposta = await whatsApp.EnviarTextoAsync(
-            mensagem.PhoneNumberId, mensagem.Remetente, mensagem.Texto, cancellationToken);
+        // Uma resposta para o grupo inteiro, pelo mesmo número da clínica que recebeu.
+        var texto = string.Join("\n", textos);
+        var wamidDaResposta = await whatsApp.EnviarTextoAsync(primeira.PhoneNumberId, primeira.Remetente, texto, cancellationToken);
 
         // Registrada para os webhooks de status (enviada, entregue, lida) encontrarem a mensagem pelo wamid.
-        contexto.Mensagens.Add(Mensagem.CriarTextoEnviado(wamidDaResposta, mensagem.Texto, relogio.GetUtcNow()));
+        contexto.Mensagens.Add(Mensagem.CriarTextoEnviado(wamidDaResposta, texto, relogio.GetUtcNow()));
         await contexto.SaveChangesAsync(cancellationToken);
 
-        logger.LogInformation("Mensagem {Wamid} respondida em eco com {WamidDaResposta}", mensagem.Wamid, wamidDaResposta);
+        logger.LogInformation(
+            "Grupo de {Quantidade} mensagens respondido em eco com {WamidDaResposta}", mensagens.Count, wamidDaResposta);
     }
 }
