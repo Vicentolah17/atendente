@@ -150,6 +150,70 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.ToTable("conversas", (string)null);
                 });
 
+            modelBuilder.Entity("Atendente.Domain.Atendimento.Handoff", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("AvisoDeEsperaEnviadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("aviso_de_espera_enviado_em");
+
+                    b.Property<Guid>("ClinicaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<Guid>("ConversaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversa_id");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("origem");
+
+                    b.Property<Guid>("PacienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paciente_id");
+
+                    b.Property<DateTimeOffset?>("ResolvidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolvido_em");
+
+                    b.Property<string>("Resumo")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("resumo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_handoffs");
+
+                    b.HasIndex("ConversaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_handoffs_conversa_id_aberto")
+                        .HasFilter("resolvido_em IS NULL");
+
+                    b.HasIndex("PacienteId")
+                        .HasDatabaseName("ix_handoffs_paciente_id");
+
+                    b.HasIndex("ClinicaId", "CriadoEm")
+                        .HasDatabaseName("ix_handoffs_clinica_id_criado_em");
+
+                    b.ToTable("handoffs", (string)null);
+                });
+
             modelBuilder.Entity("Atendente.Domain.Atendimento.Paciente", b =>
                 {
                     b.Property<Guid>("Id")
@@ -750,6 +814,30 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasConstraintName("fk_conversas_pacientes_paciente_id");
                 });
 
+            modelBuilder.Entity("Atendente.Domain.Atendimento.Handoff", b =>
+                {
+                    b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_handoffs_clinicas_clinica_id");
+
+                    b.HasOne("Atendente.Domain.Atendimento.Conversa", null)
+                        .WithMany("Handoffs")
+                        .HasForeignKey("ConversaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_handoffs_conversas_conversa_id");
+
+                    b.HasOne("Atendente.Domain.Atendimento.Paciente", null)
+                        .WithMany()
+                        .HasForeignKey("PacienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_handoffs_pacientes_paciente_id");
+                });
+
             modelBuilder.Entity("Atendente.Domain.Atendimento.Paciente", b =>
                 {
                     b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
@@ -845,6 +933,8 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
 
             modelBuilder.Entity("Atendente.Domain.Atendimento.Conversa", b =>
                 {
+                    b.Navigation("Handoffs");
+
                     b.Navigation("Transicoes");
                 });
 

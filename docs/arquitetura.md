@@ -172,7 +172,7 @@ Como a contagem funciona (`UsoMensal`, `ContadorDeUso` e o registro de uso):
 | `Conversa` | Paciente, estado, janela de 24h aberta até, resumo da conversa e até qual mensagem ele cobre, transferida para humano em. |
 | `Mensagem` | Conversa, direção (entrada ou saída), tipo, conteúdo, `wamid` (id da Meta), status de entrega, tokens usados, criada em. |
 | `SolicitacaoAgendamento` | Paciente, conversa, procedimento, preferência de data e período, observação, status (Pendente, Confirmada, Cancelada). |
-| `Handoff` | Conversa, motivo, criado em, resolvido em. |
+| `Handoff` | Conversa, paciente, origem (agente ou falha no atendimento), motivo, resumo para a recepção, criado em, resolvido em, aviso de espera enviado em. |
 | `UsoMensal` | Clínica, mês (no fuso da clínica), conversas, mensagens recebidas, mensagens enviadas por categoria da Meta, tokens de entrada, saída e cache, custo estimado da IA em dólares. |
 | `MensagemEntrada` (fila) | Payload bruto, `wamid`, `ClinicaId`, remetente (`wa_id`), status (Pendente, Processando, Processada, Falhou), tentativas, próximo processamento. |
 
@@ -252,14 +252,14 @@ A tabela fica no código em `MaquinaDeEstadosDaConversa`. A `Conversa` só muda 
 - Esgotadas as tentativas: o paciente recebe uma mensagem fixa de que a resposta já vem, o handoff é aberto e o operador recebe alerta.
 - Falha definitiva sem esperar as tentativas: a IA recusou, parou por limite de tokens, terminou sem texto ou passou do limite de chamadas de ferramentas. Tentar de novo daria o mesmo resultado, então o grupo sai da fila na hora.
 - A mensagem fixa é enviada depois de a falha estar gravada, num escopo novo, e entra na conversa e no uso da clínica. Se ela também falhar, fica só o log de erro.
-- Hoje (Fase 3) a falha definitiva gera a mensagem fixa e o log de erro com o motivo, guardado também em `MensagemEntrada`. O handoff e o alerta ao operador entram na Fase 4.
+- A falha definitiva abre o handoff (origem: falha no atendimento) antes de enviar a mensagem fixa: mesmo que a mensagem não saia, a equipe fica com a conversa. O erro vai para o log e para `MensagemEntrada`. O aviso para a recepção por template entra no passo 4.3, e o alerta ao operador, na Fase 6.
 
 ### Atendimento pelo agente
 
 - Cada grupo da fila vira um atendimento. O paciente é o telefone na clínica: no primeiro contato são criados o paciente e a conversa. Cada paciente tem uma conversa, que reabre quando ele volta.
 - As mensagens recebidas são gravadas antes da IA, com a hora de envio informada pela Meta. Numa nova tentativa, as que já estão gravadas não são gravadas nem contadas de novo.
 - Um paciente é atendido por um worker de cada vez: enquanto um grupo dele está sendo processado, as mensagens novas dele esperam. As de outros pacientes seguem.
-- Conversa aguardando a equipe: as mensagens são gravadas e o agente não responde.
+- Conversa aguardando a equipe: as mensagens são gravadas e a IA não é chamada. Na primeira mensagem depois da transferência, o paciente recebe um aviso fixo de que a equipe já foi chamada; depois disso, silêncio até a conversa voltar para o agente.
 - A resposta só sai se a IA terminou normalmente e com texto. No primeiro contato, o aviso de privacidade vai junto da resposta se a IA não o incluiu. Resposta acima do limite do WhatsApp (4096 caracteres) é cortada num espaço.
 - Os tokens da IA são contados logo depois da chamada, antes do envio: foram gastos mesmo que o envio falhe. A resposta enviada guarda os tokens daquele atendimento.
 
@@ -322,6 +322,11 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
 - O log registra o nome da ferramenta e o tempo, nunca a entrada nem o resultado.
 
 ### Handoff no MVP
+
+- Toda transferência abre um `Handoff`: a própria conversa cria o registro ao ir para AguardandoHumano, então não existe transferência sem ele. Uma conversa tem no máximo um handoff aberto (índice único no banco).
+- `transferir_para_humano(motivo, resumo)`: os dois são obrigatórios. O resumo é escrito pelo agente para a recepção, sem diagnóstico. Pedir de novo no mesmo atendimento não abre outro handoff.
+- Como as outras ferramentas, a transferência é gravada junto com a resposta em que o agente avisa o paciente. Depois dela, o agente fica em silêncio.
+- Aviso de espera: no máximo um por handoff, texto fixo, sem IA. Se o envio falhar, a nova tentativa da fila manda o aviso.
 
 - O número do agente fica conectado à API e não abre em nenhum celular.
 - O agente avisa o paciente que a equipe vai entrar em contato.

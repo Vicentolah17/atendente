@@ -32,6 +32,9 @@ public sealed class AtenderPaciente(
     TimeProvider relogio,
     ILogger<AtenderPaciente> logger) : IProcessarMensagemRecebida
 {
+    /// <summary>O aviso único para quem escreve enquanto a conversa está com a equipe.</summary>
+    public const string AvisoDeEspera = "Já avisamos a equipe da clínica, e logo alguém entra em contato com você.";
+
     public async Task ExecutarAsync(IReadOnlyList<MensagemRecebida> mensagens, CancellationToken cancellationToken)
     {
         var primeira = GrupoDeUmPaciente(mensagens);
@@ -56,8 +59,7 @@ public sealed class AtenderPaciente(
 
         if (conversa.Estado == EstadoConversa.AguardandoHumano)
         {
-            // A equipe está com a conversa: o agente não responde.
-            logger.LogInformation("Conversa aguardando a equipe: {Quantidade} mensagens gravadas sem resposta do agente", mensagens.Count);
+            await AvisarQueAEquipeFoiChamadaAsync(primeira, conversa, ultimaRecebida, agora, cancellationToken);
             return;
         }
 
@@ -89,6 +91,39 @@ public sealed class AtenderPaciente(
 
         logger.LogInformation(
             "Agente respondeu {Quantidade} mensagens em {Rodadas} rodadas com {Wamid}", mensagens.Count, resposta.Rodadas, wamid);
+    }
+
+    /// <summary>
+    /// A equipe está com a conversa e o agente fica em silêncio. Se o paciente insistir, recebe
+    /// uma vez por handoff um aviso fixo, sem IA, de que a equipe já foi chamada.
+    /// </summary>
+    private async Task AvisarQueAEquipeFoiChamadaAsync(
+        MensagemRecebida primeira,
+        Conversa conversa,
+        DateTimeOffset ultimaRecebida,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken)
+    {
+        var conversaId = conversa.Id;
+        var handoff = await banco.Handoffs
+            .Where(h => h.ConversaId == conversaId && h.ResolvidoEm == null)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (handoff is null || !handoff.DeveAvisarEspera)
+        {
+            logger.LogInformation("Conversa com a equipe: mensagens gravadas sem resposta do agente");
+            return;
+        }
+
+        var wamid = await whatsApp.EnviarTextoAsync(primeira.PhoneNumberId, primeira.Remetente, AvisoDeEspera, cancellationToken);
+
+        var enviadaEm = Maximo(relogio.GetUtcNow(), ultimaRecebida.AddMilliseconds(1));
+        banco.Mensagens.Add(Mensagem.CriarTextoEnviado(wamid, AvisoDeEspera, enviadaEm, conversa));
+        handoff.RegistrarAvisoDeEspera(agora);
+        await banco.SaveChangesAsync(CancellationToken.None);
+        await contador.RegistrarAsync(IncrementoDeUso.DeMensagemEnviada(CategoriaMeta.Servico), agora, CancellationToken.None);
+
+        logger.LogInformation("Conversa com a equipe: paciente recebeu o aviso de espera {Wamid}", wamid);
     }
 
     /// <summary>

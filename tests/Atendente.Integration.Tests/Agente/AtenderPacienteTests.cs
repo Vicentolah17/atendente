@@ -1,4 +1,5 @@
 using Atendente.Application;
+using Atendente.Application.Agente;
 using Atendente.Application.Agente.Ferramentas;
 using Atendente.Application.Ia;
 using Atendente.Application.Mensageria;
@@ -216,17 +217,64 @@ public class AtenderPacienteTests(ApiComPostgresFactory postgres)
     }
 
     [Fact]
-    public async Task ExecutarAsync_ConversaComAEquipe_GravaSemChamarAIA()
+    public async Task ExecutarAsync_ConversaComAEquipe_AvisaUmaVezESemIA()
     {
         var fila = await CriarFila();
         await Executar(fila, Texto("Oi", "wamid.agente-0001"));
         await Alterar(fila, conversa => conversa.TransferirParaHumano("Paciente pediu para falar com a recepção.", FilaDeTeste.Inicio));
+        fila.Relogio.Avancar(TimeSpan.FromMinutes(1));
 
         await Executar(fila, Texto("Alguém aí?", "wamid.agente-0002"));
+        await Executar(fila, Texto("Oi??", "wamid.agente-0003"));
 
         Assert.Single(_ia.Pedidos);
-        Assert.Single(_whatsApp.Enviadas);
-        Assert.Equal("Alguém aí?", (await Atendimento(fila)).Mensagens[^1].Conteudo);
+        Assert.Equal(AtenderPaciente.AvisoDeEspera, _whatsApp.Enviadas[^1].Texto);
+        Assert.Equal(2, _whatsApp.Enviadas.Count);
+        var (_, _, mensagens) = await Atendimento(fila);
+        Assert.Equal(["Oi", IaFalsa.Saudacao, "Alguém aí?", AtenderPaciente.AvisoDeEspera, "Oi??"], mensagens.Select(m => m.Conteudo.Split("\n")[0]));
+        Assert.NotNull(Assert.Single(await Handoffs(fila)).AvisoDeEsperaEnviadoEm);
+        Assert.Equal(2, Assert.Single(await Usos(fila)).MensagensServico);
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_AvisoDeEsperaNaoSai_NovaTentativaAvisa()
+    {
+        var fila = await CriarFila();
+        await Executar(fila, Texto("Oi", "wamid.agente-0001"));
+        await Alterar(fila, conversa => conversa.TransferirParaHumano("Reclamação.", FilaDeTeste.Inicio));
+        _whatsApp.FalharCom = new FalhaNoEnvioException("A Cloud API não respondeu.");
+        await Assert.ThrowsAsync<FalhaNoEnvioException>(() => Executar(fila, Texto("Alguém aí?", "wamid.agente-0002")));
+
+        _whatsApp.FalharCom = null;
+        await Executar(fila, Texto("Alguém aí?", "wamid.agente-0002"));
+
+        Assert.Equal(AtenderPaciente.AvisoDeEspera, _whatsApp.Enviadas[^1].Texto);
+        Assert.NotNull(Assert.Single(await Handoffs(fila)).AvisoDeEsperaEnviadoEm);
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_IaTransfere_HandoffGravadoComARespostaEAgenteSeCala()
+    {
+        var fila = await CriarFila();
+        _ia.Responder(
+            IaFalsa.Ferramenta(TransferirParaHumano.Nome, new { motivo = "paciente quer reclamar", resumo = "Paciente insatisfeito com o atendimento de ontem." }),
+            IaFalsa.Texto("Entendi. A equipe da clínica vai entrar em contato com você em breve."));
+
+        await Executar(fila, Texto("Quero fazer uma reclamação", "wamid.agente-0001"));
+        await Executar(fila, Texto("Vão me responder?", "wamid.agente-0002"));
+
+        var handoff = Assert.Single(await Handoffs(fila));
+        var (paciente, conversa, _) = await Atendimento(fila);
+        Assert.Equal(EstadoConversa.AguardandoHumano, conversa.Estado);
+        Assert.Equal(conversa.Id, handoff.ConversaId);
+        Assert.Equal(paciente.Id, handoff.PacienteId);
+        Assert.Equal(OrigemHandoff.Agente, handoff.Origem);
+        Assert.Equal("paciente quer reclamar", handoff.Motivo);
+        Assert.Equal("Paciente insatisfeito com o atendimento de ontem.", handoff.Resumo);
+        Assert.True(handoff.Aberto);
+        Assert.Equal(2, _ia.Pedidos.Count);
+        Assert.StartsWith("Entendi.", _whatsApp.Enviadas[0].Texto, StringComparison.Ordinal);
+        Assert.Equal(AtenderPaciente.AvisoDeEspera, _whatsApp.Enviadas[1].Texto);
     }
 
     [Fact]
@@ -258,6 +306,44 @@ public class AtenderPacienteTests(ApiComPostgresFactory postgres)
         var (_, _, mensagens) = await Atendimento(fila);
         Assert.Equal(AvisarFalhaNoAtendimento.Texto, mensagens[^1].Conteudo);
         Assert.Equal(2, Assert.Single(await Usos(fila)).MensagensServico);
+
+        // A falha abre o handoff: a equipe assume a conversa.
+        var handoff = Assert.Single(await Handoffs(fila));
+        Assert.Equal(OrigemHandoff.FalhaNoAtendimento, handoff.Origem);
+        Assert.Equal(AvisarFalhaNoAtendimento.MotivoDoHandoff, handoff.Motivo);
+        Assert.Equal(EstadoConversa.AguardandoHumano, (await Atendimento(fila)).Conversa.Estado);
+    }
+
+    [Fact]
+    public async Task AvisarFalha_ConversaJaComAEquipe_SoEnviaAMensagemFixa()
+    {
+        var fila = await CriarFila();
+        await Executar(fila, Texto("Oi", "wamid.agente-0001"));
+        await Alterar(fila, conversa => conversa.TransferirParaHumano("Reclamação.", FilaDeTeste.Inicio));
+
+        await using (var escopo = fila.CriarEscopoDaClinica())
+        {
+            await escopo.ServiceProvider.GetRequiredService<IAvisarFalhaNoAtendimento>()
+                .ExecutarAsync([Texto("Oi de novo", "wamid.agente-0002")], Cancelamento);
+        }
+
+        Assert.Equal(AvisarFalhaNoAtendimento.Texto, _whatsApp.Enviadas[^1].Texto);
+        Assert.Equal(OrigemHandoff.Agente, Assert.Single(await Handoffs(fila)).Origem);
+    }
+
+    [Fact]
+    public async Task AvisarFalha_PacienteSemConversa_SoEnviaAMensagemFixa()
+    {
+        var fila = await CriarFila();
+
+        await using (var escopo = fila.CriarEscopoDaClinica())
+        {
+            await escopo.ServiceProvider.GetRequiredService<IAvisarFalhaNoAtendimento>()
+                .ExecutarAsync([Texto("Oi", "wamid.agente-0001")], Cancelamento);
+        }
+
+        Assert.Equal(AvisarFalhaNoAtendimento.Texto, Assert.Single(_whatsApp.Enviadas).Texto);
+        Assert.Empty(await Handoffs(fila));
     }
 
     private Task<FilaDeTeste> CriarFila() =>
@@ -300,6 +386,12 @@ public class AtenderPacienteTests(ApiComPostgresFactory postgres)
             .ToListAsync(Cancelamento);
 
         return (paciente, conversa, mensagens);
+    }
+
+    private static async Task<List<Handoff>> Handoffs(FilaDeTeste fila)
+    {
+        await using var escopo = fila.CriarEscopoDaClinica();
+        return await escopo.ServiceProvider.GetRequiredService<IAppDbContext>().Handoffs.AsNoTracking().ToListAsync(Cancelamento);
     }
 
     private static async Task<List<Domain.Uso.UsoMensal>> Usos(FilaDeTeste fila)

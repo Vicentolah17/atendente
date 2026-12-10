@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFerramentaDoAgente, ConsultarInformacoesClinica>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFerramentaDoAgente, AtualizarDadosPaciente>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFerramentaDoAgente, SolicitarAgendamento>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFerramentaDoAgente, TransferirParaHumano>());
 
         // Uma agenda por TipoAgenda; o seletor entrega a que a clínica escolheu.
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IAgenda, SolicitacaoAgenda>());

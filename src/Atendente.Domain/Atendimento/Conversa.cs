@@ -18,6 +18,8 @@ public sealed class Conversa : IPertenceAClinica
 
     private readonly List<TransicaoConversa> _transicoes = [];
 
+    private readonly List<Handoff> _handoffs = [];
+
     public Guid Id { get; private set; }
 
     /// <summary>Preenchida na gravação com a clínica do escopo (veja IPertenceAClinica).</summary>
@@ -48,6 +50,12 @@ public sealed class Conversa : IPertenceAClinica
     /// as transições novas entram aqui e são gravadas com a conversa.
     /// </summary>
     public IReadOnlyList<TransicaoConversa> Transicoes => _transicoes;
+
+    /// <summary>
+    /// Passagens para a equipe. Como as transições, só vem preenchida se for carregada junto;
+    /// os handoffs novos entram aqui e são gravados com a conversa.
+    /// </summary>
+    public IReadOnlyList<Handoff> Handoffs => _handoffs;
 
     // Usado pelo EF Core ao ler do banco.
     private Conversa()
@@ -117,15 +125,31 @@ public sealed class Conversa : IPertenceAClinica
         return true;
     }
 
-    /// <summary>Passa a conversa para a equipe. A partir daqui o agente fica em silêncio.</summary>
-    /// <param name="motivo">Por que o agente transferiu, como "paciente pediu para falar com uma pessoa".</param>
-    public void TransferirParaHumano(string motivo, DateTimeOffset agora)
+    /// <summary>
+    /// Passa a conversa para a equipe e abre o <see cref="Handoff"/>, gravado junto com a conversa.
+    /// A partir daqui o agente fica em silêncio.
+    /// </summary>
+    /// <param name="motivo">Por que transferiu, como "paciente pediu para falar com uma pessoa".</param>
+    /// <param name="resumo">O que a recepção precisa saber para continuar.</param>
+    public Handoff TransferirParaHumano(
+        string motivo,
+        DateTimeOffset agora,
+        string? resumo = null,
+        OrigemHandoff origem = OrigemHandoff.Agente)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(motivo);
+        // Primeiro o handoff, que valida os textos: se algo não serve, a conversa não muda.
+        var handoff = Handoff.Abrir(this, origem, motivo, resumo, agora);
 
         IrPara(EstadoConversa.AguardandoHumano, MotivoTransicao.TransferenciaParaHumano, agora, motivo);
         TransferidaParaHumanoEm = agora.ToUniversalTime();
+        _handoffs.Add(handoff);
+
+        return handoff;
     }
+
+    /// <summary>Se o agente ainda pode transferir a conversa para a equipe.</summary>
+    public bool PodeTransferirParaHumano =>
+        MaquinaDeEstadosDaConversa.Permite(Estado, MotivoTransicao.TransferenciaParaHumano, EstadoConversa.AguardandoHumano);
 
     /// <summary>A recepção terminou o atendimento: o agente volta a responder.</summary>
     public void DevolverAoAgentePelaRecepcao(DateTimeOffset agora) =>

@@ -3,12 +3,15 @@ using System.Text.Json.Nodes;
 using Atendente.Application;
 using Atendente.Application.Ia;
 using Atendente.Application.Mensageria;
+using Atendente.Application.Persistencia;
 using Atendente.Application.WhatsApp;
+using Atendente.Domain.Atendimento;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.WhatsApp.CloudApi;
 using Atendente.Integration.Tests.Mensageria;
 using Atendente.Integration.Tests.WhatsApp;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Atendente.Integration.Tests.Agente;
@@ -76,6 +79,13 @@ public class AgenteNoArTests(ApiComPostgresFactory postgres)
         Assert.Equal(1, gravada.Tentativas);
         Assert.Contains(nameof(FalhaNaIaException), gravada.UltimoErro);
         Assert.Equal(AvisarFalhaNoAtendimento.Texto, JsonNode.Parse(meta.Corpo!)!["text"]!["body"]!.GetValue<string>());
+
+        // A equipe assume a conversa: o handoff fica aberto com a origem da falha.
+        await using var escopo = fila.CriarEscopoDaClinica();
+        var banco = escopo.ServiceProvider.GetRequiredService<IAppDbContext>();
+        var handoff = await banco.Handoffs.AsNoTracking().SingleAsync(Cancelamento);
+        Assert.Equal(OrigemHandoff.FalhaNoAtendimento, handoff.Origem);
+        Assert.Equal(EstadoConversa.AguardandoHumano, (await banco.Conversas.AsNoTracking().SingleAsync(Cancelamento)).Estado);
     }
 
     [Fact]

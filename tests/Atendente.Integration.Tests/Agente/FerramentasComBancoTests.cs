@@ -20,7 +20,7 @@ public class FerramentasComBancoTests(ApiComPostgresFactory postgres)
     private static CancellationToken Cancelamento => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task AddApplication_ComInfrastructure_ResolveAsCincoFerramentasEOLoop()
+    public async Task AddApplication_ComInfrastructure_ResolveAsSeisFerramentasEOLoop()
     {
         var fila = await FilaDeTeste.CriarAsync(postgres, configuracaoExtra: new() { ["Llm:ApiKey"] = "chave-anthropic-ficticia" });
         await using var escopo = fila.CriarEscopoDaClinica();
@@ -28,7 +28,7 @@ public class FerramentasComBancoTests(ApiComPostgresFactory postgres)
         var loop = escopo.ServiceProvider.GetRequiredService<LoopDeFerramentas>();
 
         Assert.Equal(
-            [BuscarProcedimentos.Nome, ConsultarHorarios.Nome, ConsultarInformacoesClinica.Nome, AtualizarDadosPaciente.Nome, SolicitarAgendamento.Nome],
+            [BuscarProcedimentos.Nome, ConsultarHorarios.Nome, ConsultarInformacoesClinica.Nome, AtualizarDadosPaciente.Nome, SolicitarAgendamento.Nome, TransferirParaHumano.Nome],
             loop.Ferramentas.Select(f => f.Nome));
     }
 

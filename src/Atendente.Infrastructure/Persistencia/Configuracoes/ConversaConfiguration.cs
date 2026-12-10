@@ -28,6 +28,13 @@ internal sealed class ConversaConfiguration : IEntityTypeConfiguration<Conversa>
 
         builder.Navigation(c => c.Transicoes).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        builder.HasMany(c => c.Handoffs)
+            .WithOne()
+            .HasForeignKey(h => h.ConversaId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Navigation(c => c.Handoffs).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.Property(c => c.Estado).HasConversion<string>().HasMaxLength(30);
         builder.Property(c => c.Resumo).HasMaxLength(Conversa.TamanhoMaximoResumo);
 

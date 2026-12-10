@@ -27,6 +27,8 @@ public interface IAppDbContext
 
     DbSet<SolicitacaoAgendamento> SolicitacoesAgendamento { get; }
 
+    DbSet<Handoff> Handoffs { get; }
+
     /// <summary>A clínica do escopo, com os números de WhatsApp dela.</summary>
     /// <exception cref="Tenancy.TenantNaoDefinidoException">O escopo não tem clínica.</exception>
     Task<Clinica> CarregarClinicaAtualAsync(CancellationToken cancellationToken);
