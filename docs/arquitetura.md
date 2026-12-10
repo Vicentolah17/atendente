@@ -152,6 +152,15 @@ Nome e tom do agente, regras específicas, procedimentos, valores, horários, en
 - Tokens e mensagens contados por clínica e por mês.
 - Limite diário de mensagens por paciente e de gasto por clínica, configurável.
 
+Como a contagem funciona (`UsoMensal`, `ContadorDeUso` e o registro de uso):
+
+- Uma linha por clínica e por mês. O mês é o do fuso da clínica: uma mensagem às 22h do dia 30 em Palmas conta no mês que termina, mesmo que em UTC já seja o dia seguinte.
+- A soma é feita pelo Postgres numa operação só (`INSERT ... ON CONFLICT DO UPDATE`). Vários workers somando ao mesmo tempo não perdem nenhuma parcela.
+- Mensagens recebidas, mensagens enviadas por categoria da Meta (serviço, utilidade, marketing), conversas iniciadas, tokens da IA (entrada, saída, leitura e escrita do cache) e o custo estimado da IA em dólares.
+- O custo vem do preço por milhão de tokens de cada modelo, na configuração (`PrecosDaIa`). Os preços ficam fora do código porque mudam. Modelo sem preço: os tokens são contados, o custo fica zerado e o log avisa.
+- O custo da Meta não é estimado aqui: as mensagens por categoria ficam guardadas para o cálculo com a tabela da Meta.
+- O uso é gravado depois do envio ao paciente. Se o envio falhar, o grupo volta para a fila e nada foi contado. Uma falha ao gravar o uso só vai para o log: não derruba o atendimento nem faz a resposta ser enviada de novo.
+
 ## 6. Modelo de domínio
 
 | Entidade | Campos principais |
@@ -164,7 +173,7 @@ Nome e tom do agente, regras específicas, procedimentos, valores, horários, en
 | `Mensagem` | Conversa, direção (entrada ou saída), tipo, conteúdo, `wamid` (id da Meta), status de entrega, tokens usados, criada em. |
 | `SolicitacaoAgendamento` | Paciente, procedimento, preferência de data e período, observação, status (Pendente, Confirmada, Cancelada). |
 | `Handoff` | Conversa, motivo, criado em, resolvido em. |
-| `UsoMensal` | Clínica, mês, conversas, mensagens por categoria da Meta, tokens de entrada e saída, custo estimado. |
+| `UsoMensal` | Clínica, mês (no fuso da clínica), conversas, mensagens recebidas, mensagens enviadas por categoria da Meta, tokens de entrada, saída e cache, custo estimado da IA em dólares. |
 | `MensagemEntrada` (fila) | Payload bruto, `wamid`, `ClinicaId`, remetente (`wa_id`), status (Pendente, Processando, Processada, Falhou), tentativas, próximo processamento. |
 
 ## 7. Máquina de estados da conversa

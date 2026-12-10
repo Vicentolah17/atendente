@@ -110,6 +110,17 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
 
    The default model is `claude-haiku-5-5`. `Llm:Modelo`, `Llm:MaxTokens`, `Llm:Esforco` (reasoning effort), `Llm:TimeoutSegundos` and `Llm:Retentativas` are optional. In production, set the key as `Llm__ApiKey`.
 
+   Optional: to estimate the AI cost per clinic, set the price per million tokens (in US dollars) of each model you use, from the provider's current pricing page. Prices are not in the repository because they change. Without them, tokens are still counted and the cost stays at zero, with a warning in the log:
+
+   ```bash
+   dotnet user-secrets set "PrecosDaIa:Modelos:claude-haiku-5-5:EntradaPorMilhao" "INPUT_PRICE" --project src/Atendente.Api
+   dotnet user-secrets set "PrecosDaIa:Modelos:claude-haiku-5-5:SaidaPorMilhao" "OUTPUT_PRICE" --project src/Atendente.Api
+   dotnet user-secrets set "PrecosDaIa:Modelos:claude-haiku-5-5:LeituraDoCachePorMilhao" "CACHE_READ_PRICE" --project src/Atendente.Api
+   dotnet user-secrets set "PrecosDaIa:Modelos:claude-haiku-5-5:EscritaNoCachePorMilhao" "CACHE_WRITE_PRICE" --project src/Atendente.Api
+   ```
+
+   Use a dot as the decimal separator (for example `0.1`).
+
    Each clinic's phone number id and access token are not settings: they are stored in the database, with the token encrypted by [ASP.NET Core Data Protection](https://learn.microsoft.com/aspnet/core/security/data-protection/introduction). In development the encryption keys stay in your user profile. In production, set `DataProtection__DiretorioDasChaves` to a folder that survives deploys: losing the keys means every clinic token has to be registered again.
 
    Optional: to receive and answer messages on your phone, link the Meta test number to the development seed (see step 5). The ids are in the App Dashboard, under WhatsApp → API Setup:

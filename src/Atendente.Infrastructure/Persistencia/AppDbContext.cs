@@ -3,6 +3,7 @@ using Atendente.Application.Tenancy;
 using Atendente.Domain.Atendimento;
 using Atendente.Domain.Clinicas;
 using Atendente.Domain.Mensageria;
+using Atendente.Domain.Uso;
 using Atendente.Infrastructure.Persistencia.Tenancy;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<Conversa> Conversas => Set<Conversa>();
 
     public DbSet<TransicaoConversa> TransicoesConversa => Set<TransicaoConversa>();
+
+    public DbSet<UsoMensal> UsosMensais => Set<UsoMensal>();
 
     public ITenantContext Tenant => tenant;
 

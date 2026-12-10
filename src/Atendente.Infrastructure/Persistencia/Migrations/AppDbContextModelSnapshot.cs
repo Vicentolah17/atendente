@@ -564,6 +564,79 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.ToTable("mensagens_entrada", (string)null);
                 });
 
+            modelBuilder.Entity("Atendente.Domain.Uso.UsoMensal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<Guid>("ClinicaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<int>("Conversas")
+                        .HasColumnType("integer")
+                        .HasColumnName("conversas");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<decimal>("CustoEstimadoIaUsd")
+                        .HasPrecision(14, 6)
+                        .HasColumnType("numeric(14,6)")
+                        .HasColumnName("custo_estimado_ia_usd");
+
+                    b.Property<int>("MensagensMarketing")
+                        .HasColumnType("integer")
+                        .HasColumnName("mensagens_marketing");
+
+                    b.Property<int>("MensagensRecebidas")
+                        .HasColumnType("integer")
+                        .HasColumnName("mensagens_recebidas");
+
+                    b.Property<int>("MensagensServico")
+                        .HasColumnType("integer")
+                        .HasColumnName("mensagens_servico");
+
+                    b.Property<int>("MensagensUtilidade")
+                        .HasColumnType("integer")
+                        .HasColumnName("mensagens_utilidade");
+
+                    b.Property<DateOnly>("Mes")
+                        .HasColumnType("date")
+                        .HasColumnName("mes");
+
+                    b.Property<long>("TokensCacheEscrita")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tokens_cache_escrita");
+
+                    b.Property<long>("TokensCacheLeitura")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tokens_cache_leitura");
+
+                    b.Property<long>("TokensEntrada")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tokens_entrada");
+
+                    b.Property<long>("TokensSaida")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tokens_saida");
+
+                    b.HasKey("Id")
+                        .HasName("pk_usos_mensais");
+
+                    b.HasIndex("ClinicaId", "Mes")
+                        .IsUnique()
+                        .HasDatabaseName("ix_usos_mensais_clinica_id_mes");
+
+                    b.ToTable("usos_mensais", (string)null);
+                });
+
             modelBuilder.Entity("Atendente.Domain.Atendimento.Conversa", b =>
                 {
                     b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
@@ -662,6 +735,16 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_mensagens_entrada_clinicas_clinica_id");
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Uso.UsoMensal", b =>
+                {
+                    b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_usos_mensais_clinicas_clinica_id");
                 });
 
             modelBuilder.Entity("Atendente.Domain.Atendimento.Conversa", b =>

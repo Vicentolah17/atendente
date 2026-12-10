@@ -1,5 +1,6 @@
 using Atendente.Application.Ia;
 using Atendente.Application.Persistencia;
+using Atendente.Application.Uso;
 using Atendente.Application.WhatsApp;
 using Atendente.Infrastructure.Ia;
 using Atendente.Infrastructure.Ia.Anthropic;
@@ -7,6 +8,7 @@ using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.Persistencia.Seed;
 using Atendente.Infrastructure.Persistencia.Tenancy;
+using Atendente.Infrastructure.Uso;
 using Atendente.Infrastructure.WhatsApp;
 using Atendente.Infrastructure.WhatsApp.CloudApi;
 using Atendente.Infrastructure.WhatsApp.Webhook;
@@ -35,6 +37,13 @@ public static class DependencyInjection
             .AddInterceptors(new IsolamentoPorClinicaInterceptor()));
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
         services.AddScoped<FilaDeEntrada>();
+
+        services.AddOptions<PrecosDaIaOptions>()
+            .Bind(configuration.GetSection(PrecosDaIaOptions.Secao))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<PrecosDaIaOptions>, PrecosDaIaOptionsValidator>();
+        services.AddSingleton<ITabelaDePrecosDaIa, TabelaDePrecosDaIa>();
+        services.AddScoped<IRegistroDeUso, RegistroDeUso>();
 
         // Só a Api, no ambiente Development, chama o seed. A seção "Seed" é opcional.
         services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.Secao));

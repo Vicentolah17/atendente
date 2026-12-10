@@ -2,6 +2,7 @@ using Atendente.Application.Agente;
 using Atendente.Application.Agente.Ferramentas;
 using Atendente.Application.Mensageria;
 using Atendente.Application.Tenancy;
+using Atendente.Application.Uso;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Atendente.Application;
@@ -23,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IFerramentaDoAgente, AtualizarDadosPaciente>();
         services.AddScoped<LoopDeFerramentas>();
         services.AddScoped<HistoricoDaConversa>();
+        services.AddScoped<ContadorDeUso>();
 
         // Um por escopo: requisição ou mensagem do worker.
         services.AddScoped<ITenantContext, TenantContext>();

@@ -1,5 +1,6 @@
 using Atendente.Domain.Clinicas;
 using Atendente.Domain.Mensageria;
+using Atendente.Domain.Uso;
 using Microsoft.EntityFrameworkCore;
 
 namespace Atendente.Application.Persistencia;
@@ -15,6 +16,8 @@ public interface IAppDbContext
     DbSet<Procedimento> Procedimentos { get; }
 
     DbSet<HorarioFuncionamento> HorariosFuncionamento { get; }
+
+    DbSet<UsoMensal> UsosMensais { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
