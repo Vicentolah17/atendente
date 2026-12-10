@@ -121,7 +121,7 @@ public sealed class PromptBuilder
     {
         EstadoConversa.Nova or EstadoConversa.EmAtendimento => "em atendimento com você.",
         EstadoConversa.AgendamentoSolicitado =>
-            "o paciente já pediu agendamento e a equipe vai confirmar. Não registre outro pedido igual; siga tirando dúvidas.",
+            "o paciente já pediu agendamento e a equipe vai confirmar. Não registre outro pedido igual; se ele mudar o dia ou o período, atualize o pedido. Siga tirando dúvidas.",
         EstadoConversa.AguardandoHumano => "transferida para a equipe, que vai entrar em contato.",
         EstadoConversa.Encerrada => "estava encerrada por inatividade e o paciente voltou agora.",
         _ => throw new ArgumentOutOfRangeException(nameof(estado), estado, "Estado de conversa desconhecido."),

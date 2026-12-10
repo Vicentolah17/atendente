@@ -171,7 +171,7 @@ Como a contagem funciona (`UsoMensal`, `ContadorDeUso` e o registro de uso):
 | `Paciente` | Telefone (`wa_id`), nome, origem do contato, data do primeiro contato, aceite do aviso de privacidade, etapa do funil, interesse, urgência (baixa, média, alta). |
 | `Conversa` | Paciente, estado, janela de 24h aberta até, resumo da conversa e até qual mensagem ele cobre, transferida para humano em. |
 | `Mensagem` | Conversa, direção (entrada ou saída), tipo, conteúdo, `wamid` (id da Meta), status de entrega, tokens usados, criada em. |
-| `SolicitacaoAgendamento` | Paciente, procedimento, preferência de data e período, observação, status (Pendente, Confirmada, Cancelada). |
+| `SolicitacaoAgendamento` | Paciente, conversa, procedimento, preferência de data e período, observação, status (Pendente, Confirmada, Cancelada). |
 | `Handoff` | Conversa, motivo, criado em, resolvido em. |
 | `UsoMensal` | Clínica, mês (no fuso da clínica), conversas, mensagens recebidas, mensagens enviadas por categoria da Meta, tokens de entrada, saída e cache, custo estimado da IA em dólares. |
 | `MensagemEntrada` (fila) | Payload bruto, `wamid`, `ClinicaId`, remetente (`wa_id`), status (Pendente, Processando, Processada, Falhou), tentativas, próximo processamento. |
@@ -333,7 +333,16 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
 - Interface `IAgenda`, com uma implementação por clínica.
 - **Padrão (MVP):** `SolicitacaoAgenda`. O agente coleta a preferência, registra a solicitação e a recepção confirma.
 - **Opcional (depois do MVP):** `GoogleCalendarAgenda`. O agente consulta horários livres e marca direto na agenda da clínica.
-- A clínica escolhe a implementação na configuração.
+- A clínica escolhe a implementação na configuração do agente (`TipoAgenda`). Sem escolha, vale a solicitação. Um seletor entrega a implementação da clínica; a ferramenta não conhece nenhuma delas.
+
+#### `solicitar_agendamento` com a agenda padrão
+
+- Só o procedimento é obrigatório. Dia (no calendário da clínica) e período (manhã até 12h, tarde das 12h às 18h, noite depois das 18h) são opcionais: vazio quer dizer qualquer um.
+- A ferramenta recusa, como entrada inválida, data no passado, data a mais de 180 dias e dia ou período em que a clínica está fechada pelos horários cadastrados. A IA recebe o motivo e oferece outro horário. Sem horários cadastrados, nada é conferido e a recepção resolve.
+- O pedido é gravado como Pendente. A conversa vai para AgendamentoSolicitado e o paciente para a etapa AgendamentoSolicitado do funil.
+- Um paciente tem no máximo um pedido pendente por procedimento. Pedir de novo o mesmo procedimento com outro dia ou período atualiza o pedido; pedir igual não muda nada. Procedimento diferente é outro pedido.
+- Como as outras ferramentas, o pedido é gravado no fim do atendimento, junto com a resposta. Se o envio falhar, nada fica gravado e a nova tentativa refaz o pedido.
+- A confirmação e o cancelamento pela recepção entram com a API administrativa (Fase 5).
 
 ## 10. Segurança e LGPD
 

@@ -1,3 +1,4 @@
+using Atendente.Domain.Agendamento;
 using Atendente.Domain.Atendimento;
 using Atendente.Domain.Clinicas;
 using Atendente.Domain.Mensageria;
@@ -23,6 +24,8 @@ public interface IAppDbContext
     DbSet<Paciente> Pacientes { get; }
 
     DbSet<Conversa> Conversas { get; }
+
+    DbSet<SolicitacaoAgendamento> SolicitacoesAgendamento { get; }
 
     /// <summary>A clínica do escopo, com os números de WhatsApp dela.</summary>
     /// <exception cref="Tenancy.TenantNaoDefinidoException">O escopo não tem clínica.</exception>

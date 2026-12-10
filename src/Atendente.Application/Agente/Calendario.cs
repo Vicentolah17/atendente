@@ -21,6 +21,10 @@ internal static class Calendario
 
     public static string Hora(TimeOnly hora) => hora.ToString("HH:mm", CultureInfo.InvariantCulture);
 
+    /// <summary>"quarta-feira, 09/12/2026".</summary>
+    public static string Data(DateOnly data) =>
+        $"{NomeDoDia(data.DayOfWeek)}, {data.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}";
+
     /// <summary>"quarta-feira, 09/12/2026 às 14:30".</summary>
     public static string DataEHora(DateTimeOffset local) =>
         $"{NomeDoDia(local.DayOfWeek)}, {local.ToString("dd/MM/yyyy 'às' HH:mm", CultureInfo.InvariantCulture)}";

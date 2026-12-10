@@ -1,7 +1,8 @@
 namespace Atendente.Domain.Clinicas;
 
 /// <summary>
-/// Como o agente se apresenta e se comporta numa clínica: nome, tom, regras extras e o modelo de IA.
+/// Como o agente se apresenta e se comporta numa clínica: nome, tom, regras extras, o modelo de IA
+/// e a agenda.
 /// Tudo é opcional: o que ficar vazio segue o prompt base e as configurações da plataforma.
 /// </summary>
 /// <remarks>
@@ -18,7 +19,7 @@ public sealed record ConfiguracaoAgente
     public const int MaxTokensPermitido = 128_000;
 
     /// <summary>Sem nada configurado: o agente usa o prompt base e o modelo padrão.</summary>
-    public static readonly ConfiguracaoAgente Padrao = new(null, null, null, null, null, null);
+    public static readonly ConfiguracaoAgente Padrao = new(null, null, null, null, null, null, null);
 
     /// <summary>Como o agente se chama, como "Lia". Vazio: ele se apresenta só como assistente virtual.</summary>
     public string? NomeDoAgente { get; }
@@ -38,6 +39,12 @@ public sealed record ConfiguracaoAgente
     /// <summary>Página com a política de privacidade da clínica, enviada no aviso do primeiro contato.</summary>
     public string? LinkDoAvisoDePrivacidade { get; }
 
+    /// <summary>Como o agente cuida do agendamento. Vazio: o padrão da plataforma.</summary>
+    public TipoAgenda? Agenda { get; }
+
+    /// <summary>A agenda que vale para a clínica: a configurada ou, sem configuração, a solicitação.</summary>
+    public TipoAgenda AgendaEmUso => Agenda ?? TipoAgenda.Solicitacao;
+
     // Também usado pelo EF Core ao ler do banco.
     private ConfiguracaoAgente(
         string? nomeDoAgente,
@@ -45,7 +52,8 @@ public sealed record ConfiguracaoAgente
         string? regrasExtras,
         string? modelo,
         int? maxTokens,
-        string? linkDoAvisoDePrivacidade)
+        string? linkDoAvisoDePrivacidade,
+        TipoAgenda? agenda)
     {
         NomeDoAgente = nomeDoAgente;
         Tom = tom;
@@ -53,6 +61,7 @@ public sealed record ConfiguracaoAgente
         Modelo = modelo;
         MaxTokens = maxTokens;
         LinkDoAvisoDePrivacidade = linkDoAvisoDePrivacidade;
+        Agenda = agenda;
     }
 
     public static ConfiguracaoAgente Criar(
@@ -61,7 +70,8 @@ public sealed record ConfiguracaoAgente
         string? regrasExtras = null,
         string? modelo = null,
         int? maxTokens = null,
-        string? linkDoAvisoDePrivacidade = null)
+        string? linkDoAvisoDePrivacidade = null,
+        TipoAgenda? agenda = null)
     {
         if (maxTokens is { } limite)
         {
@@ -75,7 +85,8 @@ public sealed record ConfiguracaoAgente
             Limpar(regrasExtras, TamanhoMaximoRegrasExtras, nameof(regrasExtras)),
             Limpar(modelo, TamanhoMaximoModelo, nameof(modelo)),
             maxTokens,
-            ValidarLink(linkDoAvisoDePrivacidade));
+            ValidarLink(linkDoAvisoDePrivacidade),
+            ValidarAgenda(agenda));
     }
 
     private static string? Limpar(string? valor, int tamanhoMaximo, string nomeDoCampo)
@@ -90,6 +101,11 @@ public sealed record ConfiguracaoAgente
 
         return limpo;
     }
+
+    private static TipoAgenda? ValidarAgenda(TipoAgenda? agenda) =>
+        agenda is { } tipo && !Enum.IsDefined(tipo)
+            ? throw new ArgumentOutOfRangeException(nameof(agenda), agenda, "Tipo de agenda desconhecido.")
+            : agenda;
 
     private static string? ValidarLink(string? link)
     {

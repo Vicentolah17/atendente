@@ -128,6 +128,43 @@ public class AtenderPacienteTests(ApiComPostgresFactory postgres)
     }
 
     [Fact]
+    public async Task ExecutarAsync_IaRegistraPedidoDeAgendamento_GravadoComARespostaEConversaMuda()
+    {
+        var fila = await CriarFila();
+        _ia.Responder(
+            IaFalsa.Ferramenta(SolicitarAgendamento.Nome, new { procedimento = "Limpeza de pele", periodo = "tarde" }),
+            IaFalsa.Texto("Pedido registrado! A equipe vai confirmar o horário com você."));
+
+        await Executar(fila, Texto("Quero agendar uma limpeza de pele à tarde"));
+
+        var (paciente, conversa, _) = await Atendimento(fila);
+        Assert.Equal(EstadoConversa.AgendamentoSolicitado, conversa.Estado);
+        Assert.Equal(EtapaFunil.AgendamentoSolicitado, paciente.EtapaNoFunil);
+        await using var escopo = fila.CriarEscopoDaClinica();
+        var solicitacao = Assert.Single(await escopo.ServiceProvider.GetRequiredService<IAppDbContext>()
+            .SolicitacoesAgendamento.AsNoTracking().ToListAsync(Cancelamento));
+        Assert.Equal(conversa.Id, solicitacao.ConversaId);
+        Assert.Equal(Domain.Agendamento.PeriodoDoDia.Tarde, solicitacao.Periodo);
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_EnvioFalhaDepoisDoPedido_PedidoNaoFicaGravado()
+    {
+        var fila = await CriarFila();
+        _ia.Responder(
+            IaFalsa.Ferramenta(SolicitarAgendamento.Nome, new { procedimento = "Limpeza de pele" }),
+            IaFalsa.Texto("Pedido registrado!"));
+        _whatsApp.FalharCom = new FalhaNoEnvioException("A Cloud API não respondeu.");
+
+        await Assert.ThrowsAsync<FalhaNoEnvioException>(() => Executar(fila, Texto("Quero agendar")));
+
+        // Na nova tentativa a IA pede de novo; gravado pela metade, o paciente teria um pedido sem resposta.
+        await using var escopo = fila.CriarEscopoDaClinica();
+        Assert.Empty(await escopo.ServiceProvider.GetRequiredService<IAppDbContext>().SolicitacoesAgendamento.ToListAsync(Cancelamento));
+        Assert.Equal(EstadoConversa.EmAtendimento, (await Atendimento(fila)).Conversa.Estado);
+    }
+
+    [Fact]
     public async Task ExecutarAsync_Atendimento_ContaMensagensConversaETokensNoMes()
     {
         var fila = await CriarFila();

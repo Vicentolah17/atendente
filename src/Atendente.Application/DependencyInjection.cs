@@ -1,3 +1,4 @@
+using Atendente.Application.Agenda;
 using Atendente.Application.Agente;
 using Atendente.Application.Agente.Ferramentas;
 using Atendente.Application.Mensageria;
@@ -26,6 +27,11 @@ public static class DependencyInjection
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFerramentaDoAgente, ConsultarHorarios>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFerramentaDoAgente, ConsultarInformacoesClinica>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IFerramentaDoAgente, AtualizarDadosPaciente>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IFerramentaDoAgente, SolicitarAgendamento>());
+
+        // Uma agenda por TipoAgenda; o seletor entrega a que a clínica escolheu.
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IAgenda, SolicitacaoAgenda>());
+        services.AddScoped<SeletorDeAgenda>();
         services.AddScoped<LoopDeFerramentas>();
         services.AddScoped<HistoricoDaConversa>();
         services.AddScoped<ContadorDeUso>();

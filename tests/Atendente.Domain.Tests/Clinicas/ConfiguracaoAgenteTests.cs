@@ -92,4 +92,26 @@ public class ConfiguracaoAgenteTests
 
         Assert.Throws<ArgumentNullException>(() => clinica.ConfigurarAgente(null!));
     }
+
+    [Fact]
+    public void AgendaEmUso_SemConfiguracao_EhASolicitacao()
+    {
+        Assert.Null(ConfiguracaoAgente.Padrao.Agenda);
+        Assert.Equal(TipoAgenda.Solicitacao, ConfiguracaoAgente.Padrao.AgendaEmUso);
+    }
+
+    [Fact]
+    public void Criar_AgendaEscolhida_GuardaEUsaElaMesma()
+    {
+        var configuracao = ConfiguracaoAgente.Criar(agenda: TipoAgenda.Solicitacao);
+
+        Assert.Equal(TipoAgenda.Solicitacao, configuracao.Agenda);
+        Assert.Equal(TipoAgenda.Solicitacao, configuracao.AgendaEmUso);
+    }
+
+    [Fact]
+    public void Criar_AgendaDesconhecida_LancaArgumentOutOfRangeException()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => ConfiguracaoAgente.Criar(agenda: (TipoAgenda)99));
+    }
 }

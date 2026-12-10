@@ -23,6 +23,73 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Atendente.Domain.Agendamento.SolicitacaoAgendamento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AtualizadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizada_em");
+
+                    b.Property<Guid>("ClinicaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<Guid>("ConversaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conversa_id");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criada_em");
+
+                    b.Property<DateOnly?>("DataPreferida")
+                        .HasColumnType("date")
+                        .HasColumnName("data_preferida");
+
+                    b.Property<string>("Observacao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("observacao");
+
+                    b.Property<Guid>("PacienteId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("paciente_id");
+
+                    b.Property<string>("Periodo")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("periodo");
+
+                    b.Property<string>("Procedimento")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("procedimento");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_solicitacoes_agendamento");
+
+                    b.HasIndex("ConversaId")
+                        .HasDatabaseName("ix_solicitacoes_agendamento_conversa_id");
+
+                    b.HasIndex("PacienteId", "Status")
+                        .HasDatabaseName("ix_solicitacoes_agendamento_paciente_id_status");
+
+                    b.HasIndex("ClinicaId", "Status", "CriadaEm")
+                        .HasDatabaseName("ix_solicitacoes_agendamento_clinica_id_status_criada_em");
+
+                    b.ToTable("solicitacoes_agendamento", (string)null);
+                });
+
             modelBuilder.Entity("Atendente.Domain.Atendimento.Conversa", b =>
                 {
                     b.Property<Guid>("Id")
@@ -244,6 +311,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Agente", "Atendente.Domain.Clinicas.Clinica.Agente#ConfiguracaoAgente", b1 =>
                         {
                             b1.IsRequired();
+
+                            b1.Property<string>("Agenda")
+                                .HasMaxLength(30)
+                                .HasColumnType("character varying(30)")
+                                .HasColumnName("agente_agenda");
 
                             b1.Property<string>("LinkDoAvisoDePrivacidade")
                                 .HasMaxLength(300)
@@ -635,6 +707,30 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasDatabaseName("ix_usos_mensais_clinica_id_mes");
 
                     b.ToTable("usos_mensais", (string)null);
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Agendamento.SolicitacaoAgendamento", b =>
+                {
+                    b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitacoes_agendamento_clinicas_clinica_id");
+
+                    b.HasOne("Atendente.Domain.Atendimento.Conversa", null)
+                        .WithMany()
+                        .HasForeignKey("ConversaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitacoes_agendamento_conversas_conversa_id");
+
+                    b.HasOne("Atendente.Domain.Atendimento.Paciente", null)
+                        .WithMany()
+                        .HasForeignKey("PacienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_solicitacoes_agendamento_pacientes_paciente_id");
                 });
 
             modelBuilder.Entity("Atendente.Domain.Atendimento.Conversa", b =>
