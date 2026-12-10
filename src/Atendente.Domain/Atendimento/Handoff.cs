@@ -38,6 +38,12 @@ public sealed class Handoff : IPertenceAClinica
     public DateTimeOffset? ResolvidoEm { get; private set; }
 
     /// <summary>
+    /// O que tirou a conversa da equipe: a recepção encerrou, passou o tempo limite ou a conversa
+    /// encerrou por inatividade. Vazio enquanto o handoff está aberto.
+    /// </summary>
+    public MotivoTransicao? ResolvidoPor { get; private set; }
+
+    /// <summary>
     /// Quando o paciente, escrevendo de novo durante a espera, recebeu o aviso de que a equipe já foi chamada.
     /// O aviso sai no máximo uma vez por handoff.
     /// </summary>
@@ -166,4 +172,25 @@ public sealed class Handoff : IPertenceAClinica
 
     /// <summary>Se o paciente ainda deve receber o aviso de espera.</summary>
     public bool DeveAvisarEspera => Aberto && AvisoDeEsperaEnviadoEm is null;
+
+    /// <summary>
+    /// Fecha o handoff quando a conversa sai de AguardandoHumano. Um aviso à recepção que ainda
+    /// não tinha saído é cancelado: a conversa já não está com a equipe.
+    /// </summary>
+    internal void Resolver(MotivoTransicao motivo, DateTimeOffset agora)
+    {
+        if (!Aberto)
+        {
+            return;
+        }
+
+        ResolvidoEm = agora.ToUniversalTime();
+        ResolvidoPor = motivo;
+
+        if (AvisoARecepcao == SituacaoAvisoRecepcao.Pendente)
+        {
+            AvisoARecepcao = SituacaoAvisoRecepcao.Cancelado;
+            ProximoAvisoARecepcaoEm = null;
+        }
+    }
 }

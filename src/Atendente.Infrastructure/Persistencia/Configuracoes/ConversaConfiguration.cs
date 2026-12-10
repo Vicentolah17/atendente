@@ -21,6 +21,15 @@ internal sealed class ConversaConfiguration : IEntityTypeConfiguration<Conversa>
         // Se duas mensagens do mesmo paciente novo forem processadas juntas, o banco recusa a segunda conversa.
         builder.HasIndex(c => c.PacienteId).IsUnique();
 
+        // A rotina de conversas inativas procura, em todas as clínicas, as abertas cuja janela fechou
+        // e as que estão com a equipe há mais que o tempo limite.
+        builder.HasIndex(c => c.JanelaAbertaAte)
+            .HasFilter("estado <> 'Encerrada'")
+            .HasDatabaseName("ix_conversas_janela_aberta_ate_abertas");
+        builder.HasIndex(c => c.TransferidaParaHumanoEm)
+            .HasFilter("estado = 'AguardandoHumano'")
+            .HasDatabaseName("ix_conversas_transferida_para_humano_em_aguardando");
+
         builder.HasMany(c => c.Transicoes)
             .WithOne()
             .HasForeignKey(t => t.ConversaId)

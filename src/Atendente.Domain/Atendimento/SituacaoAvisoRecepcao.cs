@@ -14,4 +14,7 @@ public enum SituacaoAvisoRecepcao
 
     /// <summary>A clínica não informou o WhatsApp da recepção.</summary>
     SemTelefone,
+
+    /// <summary>O handoff foi resolvido antes de o aviso sair: não há mais o que avisar.</summary>
+    Cancelado,
 }

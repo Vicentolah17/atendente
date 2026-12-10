@@ -172,7 +172,7 @@ Como a contagem funciona (`UsoMensal`, `ContadorDeUso` e o registro de uso):
 | `Conversa` | Paciente, estado, janela de 24h aberta até, resumo da conversa e até qual mensagem ele cobre, transferida para humano em. |
 | `Mensagem` | Conversa, direção (entrada ou saída), tipo, conteúdo, `wamid` (id da Meta), status de entrega, tokens usados, criada em. |
 | `SolicitacaoAgendamento` | Paciente, conversa, procedimento, preferência de data e período, observação, status (Pendente, Confirmada, Cancelada). |
-| `Handoff` | Conversa, paciente, origem (agente ou falha no atendimento), motivo, resumo para a recepção, criado em, resolvido em, aviso de espera enviado em. Aviso à recepção: situação (pendente, enviado, falhou, sem telefone), tentativas, próxima tentativa, wamid e último erro. |
+| `Handoff` | Conversa, paciente, origem (agente ou falha no atendimento), motivo, resumo para a recepção, criado em, resolvido em e por quê (recepção encerrou, tempo limite ou inatividade), aviso de espera enviado em. Aviso à recepção: situação (pendente, enviado, falhou, sem telefone, cancelado), tentativas, próxima tentativa, wamid e último erro. |
 | `UsoMensal` | Clínica, mês (no fuso da clínica), conversas, mensagens recebidas, mensagens enviadas por categoria da Meta, tokens de entrada, saída e cache, custo estimado da IA em dólares. |
 | `MensagemEntrada` (fila) | Payload bruto, `wamid`, `ClinicaId`, remetente (`wa_id`), status (Pendente, Processando, Processada, Falhou), tentativas, próximo processamento. |
 
@@ -206,6 +206,17 @@ A tabela fica no código em `MaquinaDeEstadosDaConversa`. A `Conversa` só muda 
 
 - Em AguardandoHumano, o agente não responde. Se o paciente insistir, envia no máximo um aviso de que a equipe já foi chamada.
 - Toda transição fica registrada com data e motivo.
+- Toda saída de AguardandoHumano fecha o handoff aberto, com a data e o motivo. Assim, se o paciente voltar e for transferido de novo, abre um handoff novo.
+
+### Prazos
+
+- Uma rotina em segundo plano (`WorkerDeConversasInativas`) procura, de minuto em minuto e em todas as clínicas, as conversas com prazo vencido. Cada uma é tratada no escopo da clínica dela.
+- **Inatividade:** a conversa encerra 24 horas depois da última mensagem do paciente, o mesmo momento em que fecha a janela da Meta. Conversa sem mensagem nenhuma conta do início. As 24 horas não são ajuste.
+- **Tempo limite com a equipe:** a conversa em AguardandoHumano volta para o agente quando passa o tempo limite desde a transferência (padrão: 2 horas). Se os dois prazos venceram, a conversa encerra.
+- Nada é enviado ao paciente nesses casos. O agente responde quando ele escrever de novo.
+- O aviso à recepção que ainda não tinha saído é cancelado: a conversa já não está com a equipe.
+- A rotina confere o prazo de novo ao carregar a conversa. Se o paciente escrever ao mesmo tempo, o controle de concorrência (xmin) recusa uma das gravações, e a rotina confere de novo na próxima volta.
+- Ajustes na seção `ConversasInativas` (tempo limite com a equipe, intervalo de verificação e tamanho do lote), todos com valor padrão.
 
 ### Gatilhos de handoff
 

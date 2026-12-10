@@ -1,6 +1,7 @@
 using Atendente.Application.Agenda;
 using Atendente.Application.Agente;
 using Atendente.Application.Agente.Ferramentas;
+using Atendente.Application.Conversas;
 using Atendente.Application.Mensageria;
 using Atendente.Application.Recepcao;
 using Atendente.Application.Tenancy;
@@ -21,6 +22,9 @@ public static class DependencyInjection
 
         // O aviso por template para a recepção, chamado pelo worker de avisos.
         services.AddScoped<IAvisarRecepcao, AvisarRecepcao>();
+
+        // Os prazos da conversa (inatividade e tempo limite com a equipe), chamados pela rotina de conversas inativas.
+        services.AddScoped<IAplicarPrazosDaConversa, AplicarPrazosDaConversa>();
 
         // Os modelos de prompt são lidos uma vez; montar o prompt não guarda estado.
         services.AddSingleton<PromptBuilder>();

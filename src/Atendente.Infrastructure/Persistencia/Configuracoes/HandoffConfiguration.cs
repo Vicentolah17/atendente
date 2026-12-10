@@ -21,6 +21,7 @@ internal sealed class HandoffConfiguration : IEntityTypeConfiguration<Handoff>
         builder.Property(h => h.Motivo).HasMaxLength(Handoff.TamanhoMaximoMotivo);
         builder.Property(h => h.Resumo).HasMaxLength(Handoff.TamanhoMaximoResumo);
 
+        builder.Property(h => h.ResolvidoPor).HasConversion<string>().HasMaxLength(30);
         builder.Property(h => h.AvisoARecepcao).HasConversion<string>().HasMaxLength(20);
         builder.Property(h => h.WamidDoAvisoARecepcao).HasMaxLength(200);
         builder.Property(h => h.UltimoErroDoAvisoARecepcao).HasMaxLength(Handoff.TamanhoMaximoErro);

@@ -148,9 +148,17 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.HasIndex("ClinicaId")
                         .HasDatabaseName("ix_conversas_clinica_id");
 
+                    b.HasIndex("JanelaAbertaAte")
+                        .HasDatabaseName("ix_conversas_janela_aberta_ate_abertas")
+                        .HasFilter("estado <> 'Encerrada'");
+
                     b.HasIndex("PacienteId")
                         .IsUnique()
                         .HasDatabaseName("ix_conversas_paciente_id");
+
+                    b.HasIndex("TransferidaParaHumanoEm")
+                        .HasDatabaseName("ix_conversas_transferida_para_humano_em_aguardando")
+                        .HasFilter("estado = 'AguardandoHumano'");
 
                     b.ToTable("conversas", (string)null);
                 });
@@ -210,6 +218,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.Property<DateTimeOffset?>("ResolvidoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolvido_em");
+
+                    b.Property<string>("ResolvidoPor")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("resolvido_por");
 
                     b.Property<string>("Resumo")
                         .HasMaxLength(1000)

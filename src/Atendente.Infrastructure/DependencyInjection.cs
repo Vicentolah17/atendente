@@ -2,6 +2,7 @@ using Atendente.Application.Ia;
 using Atendente.Application.Persistencia;
 using Atendente.Application.Uso;
 using Atendente.Application.WhatsApp;
+using Atendente.Infrastructure.Conversas;
 using Atendente.Infrastructure.Ia;
 using Atendente.Infrastructure.Ia.Anthropic;
 using Atendente.Infrastructure.Mensageria;
@@ -66,6 +67,14 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<AvisosDaRecepcaoOptions>, AvisosDaRecepcaoOptionsValidator>();
         services.AddSingleton<ProcessadorDeAvisosDaRecepcao>();
         services.AddHostedService<WorkerDeAvisosDaRecepcao>();
+
+        // Encerra conversas inativas e devolve ao agente as que passaram do tempo limite com a equipe.
+        services.AddOptions<ConversasInativasOptions>()
+            .Bind(configuration.GetSection(ConversasInativasOptions.Secao))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<ConversasInativasOptions>, ConversasInativasOptionsValidator>();
+        services.AddSingleton<VerificadorDeConversasInativas>();
+        services.AddHostedService<WorkerDeConversasInativas>();
 
         services.AddOptions<WhatsAppOptions>()
             .Bind(configuration.GetSection(WhatsAppOptions.Secao))

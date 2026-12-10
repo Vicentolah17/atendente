@@ -167,17 +167,65 @@ public sealed class Conversa : IPertenceAClinica
     public bool PodeTransferirParaHumano =>
         MaquinaDeEstadosDaConversa.Permite(Estado, MotivoTransicao.TransferenciaParaHumano, EstadoConversa.AguardandoHumano);
 
-    /// <summary>A recepção terminou o atendimento: o agente volta a responder.</summary>
+    /// <summary>A recepção terminou o atendimento: o agente volta a responder e o handoff fecha.</summary>
+    /// <remarks>Carregue os handoffs abertos junto com a conversa: são eles que fecham aqui.</remarks>
     public void DevolverAoAgentePelaRecepcao(DateTimeOffset agora) =>
-        IrPara(EstadoConversa.EmAtendimento, MotivoTransicao.RecepcaoEncerrou, agora);
+        SairDaEquipe(EstadoConversa.EmAtendimento, MotivoTransicao.RecepcaoEncerrou, agora);
 
-    /// <summary>Ninguém da equipe assumiu dentro do tempo limite: o agente volta a responder.</summary>
+    /// <summary>Ninguém da equipe assumiu dentro do tempo limite: o agente volta a responder e o handoff fecha.</summary>
+    /// <remarks>Carregue os handoffs abertos junto com a conversa: são eles que fecham aqui.</remarks>
     public void DevolverAoAgentePorTempoLimite(DateTimeOffset agora) =>
-        IrPara(EstadoConversa.EmAtendimento, MotivoTransicao.TempoLimiteDoHandoff, agora);
+        SairDaEquipe(EstadoConversa.EmAtendimento, MotivoTransicao.TempoLimiteDoHandoff, agora);
 
-    /// <summary>Ninguém escreveu por 24 horas. Se o paciente voltar, a conversa reabre.</summary>
+    /// <summary>
+    /// Ninguém escreveu por 24 horas. Se a conversa estava com a equipe, o handoff fecha.
+    /// Se o paciente voltar, a conversa reabre com o agente.
+    /// </summary>
+    /// <remarks>Carregue os handoffs abertos junto com a conversa: são eles que fecham aqui.</remarks>
     public void EncerrarPorInatividade(DateTimeOffset agora) =>
-        IrPara(EstadoConversa.Encerrada, MotivoTransicao.Inatividade, agora);
+        SairDaEquipe(EstadoConversa.Encerrada, MotivoTransicao.Inatividade, agora);
+
+    /// <summary>
+    /// Quando a conversa encerra por inatividade: 24 horas depois da última mensagem do paciente,
+    /// o mesmo momento em que fecha a janela da Meta. Sem mensagem nenhuma, conta do início.
+    /// </summary>
+    public DateTimeOffset InativaApos => JanelaAbertaAte ?? IniciadaEm + DuracaoDaJanela;
+
+    /// <summary>
+    /// Aplica os prazos da conversa: encerra a que ficou 24 horas sem mensagem e devolve ao agente a
+    /// que passou do tempo limite com a equipe. Se os dois venceram, encerra.
+    /// </summary>
+    /// <remarks>Carregue os handoffs abertos junto com a conversa: são eles que fecham aqui.</remarks>
+    public PrazoVencido AplicarPrazos(DateTimeOffset agora, TimeSpan tempoLimiteDoHandoff)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(tempoLimiteDoHandoff, TimeSpan.Zero);
+
+        if (Estado != EstadoConversa.Encerrada && agora >= InativaApos)
+        {
+            EncerrarPorInatividade(agora);
+            return PrazoVencido.Inatividade;
+        }
+
+        if (Estado == EstadoConversa.AguardandoHumano
+            && TransferidaParaHumanoEm is { } transferidaEm
+            && agora >= transferidaEm + tempoLimiteDoHandoff)
+        {
+            DevolverAoAgentePorTempoLimite(agora);
+            return PrazoVencido.TempoLimiteDoHandoff;
+        }
+
+        return PrazoVencido.Nenhum;
+    }
+
+    private void SairDaEquipe(EstadoConversa para, MotivoTransicao motivo, DateTimeOffset agora)
+    {
+        IrPara(para, motivo, agora);
+
+        foreach (var handoff in _handoffs.Where(h => h.Aberto))
+        {
+            handoff.Resolver(motivo, agora);
+        }
+    }
 
     /// <summary>Troca o resumo por um que cobre as mensagens até <paramref name="ate"/>.</summary>
     /// <param name="ate">Quando foi criada a última mensagem resumida. Nunca volta para trás.</param>
