@@ -433,6 +433,26 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
 - Validação: campo obrigatório ou longo demais volta 400 pela validação do ASP.NET Core; o que só o domínio sabe conferir (fuso IANA, telefone, link https, ids só com dígitos) também volta 400, com o nome do campo.
 - Enums entram e saem como texto (`"Ativa"`, `"Solicitacao"`).
 - Token da Meta e senha só entram: nenhuma resposta devolve os dois.
+
+#### Procedimentos e horários
+
+O Admin e a própria clínica cadastram: preço e horário mudam, e quem sabe é a clínica.
+
+| Rota | O que faz |
+|---|---|
+| `GET /clinicas/{id}/procedimentos` | Lista os procedimentos por nome, ativos e inativos. |
+| `GET /clinicas/{id}/procedimentos/{procedimentoId}` | Um procedimento. |
+| `POST /clinicas/{id}/procedimentos` | Cria, ativo. |
+| `PUT /clinicas/{id}/procedimentos/{procedimentoId}` | Troca nome, descrição, preço e duração. |
+| `POST /clinicas/{id}/procedimentos/{procedimentoId}/desativar` e `/reativar` | O agente deixa de oferecer (ou volta a oferecer). Procedimento não é excluído. |
+| `GET /clinicas/{id}/horarios` | A semana de atendimento, de segunda a domingo. |
+| `PUT /clinicas/{id}/horarios` | Troca a semana inteira. Lista vazia deixa a clínica sem horários. |
+
+- Preço: `{"tipo":"Fixo","valor":150.00}`, `{"tipo":"APartirDe","valor":250.00}` ou `{"tipo":"SobAvaliacao"}`. Valor maior que zero, com no máximo dois decimais; sob avaliação não tem valor.
+- Duração de 1 a 1440 minutos, opcional.
+- Nome de procedimento é único na clínica, sem diferença entre maiúsculas e minúsculas (409): o agente busca pelo nome.
+- Faixa de horário: `{"diaDaSemana":"Monday","abertura":"08:00:00","fechamento":"12:00:00"}`, no fuso da clínica. Dias em inglês (`Monday` a `Sunday`), como o `DayOfWeek` do .NET. A abertura vem antes do fechamento, e faixas do mesmo dia não se cruzam (encostar, como 08:00–12:00 e 12:00–18:00, pode). No máximo 50 faixas.
+- A troca da semana é uma gravação só: semana inválida volta 400 e não mexe no que estava cadastrado.
 - Limite de requisições por paciente e por clínica.
 - Prompt injection: as ferramentas só leem dados do tenant atual, nenhuma ferramenta executa ação destrutiva e a resposta tem tamanho máximo.
 
