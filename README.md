@@ -6,7 +6,7 @@ Multi-tenant WhatsApp assistant for healthcare clinics, built with C# and .NET 1
 
 Each clinic gets a dedicated number on the official **WhatsApp Cloud API** and an AI agent that answers patients 24/7: it qualifies the lead, looks up the clinic's own procedures, prices and opening hours through tools (it never makes up a price), records appointment requests and hands the conversation over to the clinic's staff when a human is needed.
 
-> **Status:** early development. Phase 0 (foundation) is done; the messaging pipeline is next. See the [roadmap](#roadmap).
+> **Status:** in development. Phases 0 to 4 are done; phase 5 (admin API and LGPD) is in progress. See the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -225,11 +225,11 @@ dotnet test
 | Phase | Goal | Status |
 |---|---|---|
 | 0. Foundation | Solution, layers, CI, local database, logging, health check, docs | Done |
-| 1. Messaging | Webhook verification and signature, inbound queue, worker, echo reply | Next |
-| 2. Multi-tenant | Clinics, tenant isolation with filters and interceptor, isolation tests | Planned |
-| 3. Brain | Claude integration, layered prompt, agent tools, history, token cost | Planned |
-| 4. Handoff and scheduling | Appointment requests, human handoff, front desk notification | Planned |
-| 5. Admin and LGPD | JWT admin API, monthly report, data retention and deletion | Planned |
+| 1. Messaging | Webhook verification and signature, inbound queue, worker, echo reply | Done |
+| 2. Multi-tenant | Clinics, tenant isolation with filters and interceptor, isolation tests | Done |
+| 3. Brain | Claude integration, layered prompt, agent tools, history, token cost | Done |
+| 4. Handoff and scheduling | Appointment requests, human handoff, front desk notification | Done |
+| 5. Admin and LGPD | JWT admin API, monthly report, data retention and deletion | In progress |
 | 6. Production | Docker image, deploy, backups, operational alerts | Planned |
 
 ## Documentation
