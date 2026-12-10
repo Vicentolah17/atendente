@@ -20,6 +20,8 @@ public class ApiFactory : WebApplicationFactory<Program>
     public const string VerifyToken = "verify-token-de-teste";
     public const string AppSecret = "app-secret-de-teste";
 
+    public const string ChaveDeAssinatura = "chave-de-assinatura-ficticia-so-para-testes-0001";
+
     protected virtual string ConnectionStringPostgres =>
         "Host=localhost;Database=atendente_testes;Username=teste;Password=teste";
 
@@ -32,6 +34,10 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("WhatsApp:AppSecret", AppSecret);
         builder.UseSetting("WhatsApp:GraphApiVersion", "v26.0");
         builder.UseSetting("Llm:ApiKey", "chave-anthropic-ficticia");
+        builder.UseSetting("Autenticacao:ChaveDeAssinatura", ChaveDeAssinatura);
+
+        // Os testes fazem muitos logins seguidos do mesmo "IP"; o limite tem teste próprio.
+        builder.UseSetting("Autenticacao:TentativasDeLoginPorMinuto", "1000");
 
         builder.ConfigureTestServices(services =>
         {

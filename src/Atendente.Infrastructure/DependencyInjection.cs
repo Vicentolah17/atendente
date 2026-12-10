@@ -1,7 +1,9 @@
+using Atendente.Application.Acesso;
 using Atendente.Application.Ia;
 using Atendente.Application.Persistencia;
 using Atendente.Application.Uso;
 using Atendente.Application.WhatsApp;
+using Atendente.Infrastructure.Acesso;
 using Atendente.Infrastructure.Conversas;
 using Atendente.Infrastructure.Ia;
 using Atendente.Infrastructure.Ia.Anthropic;
@@ -50,6 +52,11 @@ public static class DependencyInjection
         // Só a Api, no ambiente Development, chama o seed. A seção "Seed" é opcional.
         services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.Secao));
         services.AddScoped<SeedDeDesenvolvimento>();
+
+        // Senhas da API administrativa e o primeiro Admin, criado na inicialização.
+        services.AddSingleton<IHashDeSenha, HashDeSenha>();
+        services.AddOptions<AdminInicialOptions>().Bind(configuration.GetSection(AdminInicialOptions.Secao));
+        services.AddScoped<GarantirAdminInicial>();
 
         services.TryAddSingleton(TimeProvider.System);
 

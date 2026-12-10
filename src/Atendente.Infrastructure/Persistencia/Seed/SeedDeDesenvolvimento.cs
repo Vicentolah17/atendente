@@ -1,4 +1,6 @@
+using Atendente.Application.Acesso;
 using Atendente.Application.Tenancy;
+using Atendente.Domain.Acesso;
 using Atendente.Domain.Clinicas;
 using Atendente.Infrastructure.WhatsApp;
 using Microsoft.EntityFrameworkCore;
@@ -17,12 +19,17 @@ public sealed class SeedDeDesenvolvimento(
     AppDbContext contexto,
     IServiceScopeFactory escopos,
     ProtetorDeToken protetor,
+    IHashDeSenha hashDeSenha,
     IOptions<SeedOptions> opcoes,
     TimeProvider relogio,
     ILogger<SeedDeDesenvolvimento> logger)
 {
     public const string NomeEstetica = "Clínica Estética Fictícia";
     public const string NomeFisioterapia = "Fisioterapia Fictícia";
+
+    // Usuários do papel Clinica para testar a API administrativa à mão, um por clínica fictícia.
+    public const string EmailDaEstetica = "equipe@estetica-ficticia.example";
+    public const string EmailDaFisioterapia = "equipe@fisioterapia-ficticia.example";
 
     // Ids que a Meta nunca daria a um número de verdade. Servem para a clínica existir por completo,
     // mas uma resposta por eles só chega à Cloud API e é recusada pelo token falso.
@@ -72,6 +79,8 @@ public sealed class SeedDeDesenvolvimento(
         {
             estetica.InformarTelefoneDaRecepcao(opcoes.Value.TelefoneDaRecepcao);
         }
+
+        await GarantirUsuariosDasClinicasAsync([(estetica, EmailDaEstetica), (fisioterapia, EmailDaFisioterapia)], cancellationToken);
 
         await contexto.SaveChangesAsync(cancellationToken);
 
@@ -215,6 +224,32 @@ public sealed class SeedDeDesenvolvimento(
         catch (System.Security.Cryptography.CryptographicException)
         {
             return false;
+        }
+    }
+
+    // A senha vem dos user-secrets, nunca do código. Usuário que já existe não muda.
+    private async Task GarantirUsuariosDasClinicasAsync(
+        IEnumerable<(Clinica Clinica, string Email)> usuarios, CancellationToken cancellationToken)
+    {
+        var senha = opcoes.Value.SenhaDosUsuariosDasClinicas;
+        if (string.IsNullOrWhiteSpace(senha))
+        {
+            logger.LogInformation("Seed: sem Seed:SenhaDosUsuariosDasClinicas configurada; as clínicas ficam sem usuário");
+            return;
+        }
+
+        if (!Usuario.SenhaAceitavel(senha))
+        {
+            throw new InvalidOperationException(
+                $"Seed:SenhaDosUsuariosDasClinicas precisa ter de {Usuario.TamanhoMinimoSenha} a {Usuario.TamanhoMaximoSenha} caracteres.");
+        }
+
+        foreach (var (clinica, email) in usuarios)
+        {
+            if (!await contexto.Usuarios.AnyAsync(u => u.Email == email, cancellationToken))
+            {
+                contexto.Usuarios.Add(Usuario.CriarDaClinica(clinica.Id, email, hashDeSenha.Gerar(senha), relogio.GetUtcNow()));
+            }
         }
     }
 

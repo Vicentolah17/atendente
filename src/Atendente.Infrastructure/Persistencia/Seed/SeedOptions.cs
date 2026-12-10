@@ -16,6 +16,12 @@ public sealed class SeedOptions
     /// Vem dos user-secrets (é um número real); sem ele, a clínica fica sem aviso à recepção.
     /// </summary>
     public string? TelefoneDaRecepcao { get; init; }
+
+    /// <summary>
+    /// Senha dos usuários do papel Clinica das duas clínicas fictícias. Vem dos user-secrets;
+    /// sem ela, as clínicas ficam sem usuário.
+    /// </summary>
+    public string? SenhaDosUsuariosDasClinicas { get; init; }
 }
 
 public sealed class NumeroDeTesteOptions

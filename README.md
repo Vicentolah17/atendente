@@ -108,6 +108,16 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
    dotnet user-secrets set "Llm:ApiKey" "YOUR_ANTHROPIC_API_KEY" --project src/Atendente.Api
    ```
 
+   The admin API uses JWT, and the signing key is validated at startup too: at least 32 random characters. Create the first admin user as well. It is created at startup when no admin exists yet, and the settings can be removed afterwards. The password needs 12 to 128 characters:
+
+   ```bash
+   dotnet user-secrets set "Autenticacao:ChaveDeAssinatura" "AT_LEAST_32_RANDOM_CHARACTERS" --project src/Atendente.Api
+   dotnet user-secrets set "AdminInicial:Email" "you@example.com" --project src/Atendente.Api
+   dotnet user-secrets set "AdminInicial:Senha" "YOUR_ADMIN_PASSWORD" --project src/Atendente.Api
+   ```
+
+   Tokens last one hour (`Autenticacao:DuracaoDoToken`), and login allows 10 attempts per minute per IP (`Autenticacao:TentativasDeLoginPorMinuto`). In production, use `Autenticacao__ChaveDeAssinatura`, `AdminInicial__Email` and `AdminInicial__Senha`.
+
    The default model is `claude-haiku-5-5`. `Llm:Modelo`, `Llm:MaxTokens`, `Llm:Esforco` (reasoning effort), `Llm:TimeoutSegundos` and `Llm:Retentativas` are optional. In production, set the key as `Llm__ApiKey`.
 
    Optional: to estimate the AI cost per clinic, set the price per million tokens (in US dollars) of each model you use, from the provider's current pricing page. Prices are not in the repository because they change. Without them, tokens are still counted and the cost stays at zero, with a warning in the log:
@@ -132,6 +142,12 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
    ```
 
    The temporary access token from API Setup expires after 24 hours. Set the new one and restart the API: the seed replaces the stored token.
+
+   Optional: to try the admin API as clinic staff, set a password for the two seeded clinic users (`equipe@estetica-ficticia.example` and `equipe@fisioterapia-ficticia.example`):
+
+   ```bash
+   dotnet user-secrets set "Seed:SenhaDosUsuariosDasClinicas" "A_PASSWORD_FOR_LOCAL_TESTS" --project src/Atendente.Api
+   ```
 
    Optional: to receive the front desk notice when a conversation is handed over to a human, set the WhatsApp that plays the aesthetics clinic's front desk (digits only, with the country code). With the Meta test number, it must be on the number's allowed recipient list:
 
@@ -169,6 +185,15 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
    Expected response: `Healthy`.
 
    In the `Development` environment, startup also seeds two fictitious clinics, one aesthetics clinic and one physiotherapy clinic. Running it again creates nothing twice. Each clinic gets a fictitious WhatsApp number that cannot send messages; the Meta test number from step 3, when set, goes to the aesthetics clinic.
+
+6. Log in to the admin API and use the token as a Bearer token:
+
+   ```bash
+   curl -X POST http://localhost:5052/auth/login -H "Content-Type: application/json" -d '{"email":"you@example.com","senha":"YOUR_ADMIN_PASSWORD"}'
+   curl http://localhost:5052/auth/eu -H "Authorization: Bearer YOUR_TOKEN"
+   ```
+
+   Every route requires a token except the WhatsApp webhook, `/health` and the login. An admin can open any clinic (`/clinicas/{id}`); a clinic user only their own.
 
 ### Tests
 

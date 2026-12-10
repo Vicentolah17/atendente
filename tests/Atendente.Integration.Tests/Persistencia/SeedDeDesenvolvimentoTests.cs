@@ -1,3 +1,5 @@
+using Atendente.Application.Acesso;
+using Atendente.Domain.Acesso;
 using Atendente.Domain.Clinicas;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.Persistencia.Seed;
@@ -208,14 +210,55 @@ public class SeedDeDesenvolvimentoTests(ApiComPostgresFactory postgres)
         await Assert.ThrowsAsync<InvalidOperationException>(() => Executar(fila, numero));
     }
 
-    private static async Task Executar(FilaDeTeste fila, NumeroDeTesteOptions? numeroDeTeste = null)
+    [Fact]
+    public async Task ExecutarAsync_ComSenhaDosUsuarios_CriaUmUsuarioDaClinicaPorClinica()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+        var opcoes = new SeedOptions { SenhaDosUsuariosDasClinicas = "senha-ficticia-do-seed" };
+
+        await Executar(fila, opcoes);
+        await Executar(fila, opcoes);
+
+        var clinicas = await ClinicasDoSeed(fila);
+        var usuarios = await Usuarios(fila);
+        Assert.Equal(2, usuarios.Count);
+        Assert.All(usuarios, u => Assert.Equal(Papel.Clinica, u.Papel));
+        Assert.Equal(clinicas.Single(c => c.Nome == SeedDeDesenvolvimento.NomeEstetica).Id, usuarios.Single(u => u.Email == SeedDeDesenvolvimento.EmailDaEstetica).ClinicaId);
+        Assert.Equal(clinicas.Single(c => c.Nome == SeedDeDesenvolvimento.NomeFisioterapia).Id, usuarios.Single(u => u.Email == SeedDeDesenvolvimento.EmailDaFisioterapia).ClinicaId);
+        Assert.All(usuarios, u => Assert.DoesNotContain("senha-ficticia-do-seed", u.SenhaHash, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_SemSenhaDosUsuarios_NaoCriaUsuarios()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await Executar(fila);
+
+        Assert.Empty(await Usuarios(fila));
+    }
+
+    [Fact]
+    public async Task ExecutarAsync_SenhaDosUsuariosCurta_Lanca()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Executar(fila, new SeedOptions { SenhaDosUsuariosDasClinicas = "curta" }));
+    }
+
+    private static Task Executar(FilaDeTeste fila, NumeroDeTesteOptions? numeroDeTeste = null) =>
+        Executar(fila, new SeedOptions { NumeroDeTeste = numeroDeTeste });
+
+    private static async Task Executar(FilaDeTeste fila, SeedOptions opcoes)
     {
         await using var escopo = fila.Servicos.CreateAsyncScope();
         var seed = new SeedDeDesenvolvimento(
             escopo.ServiceProvider.GetRequiredService<AppDbContext>(),
             escopo.ServiceProvider.GetRequiredService<IServiceScopeFactory>(),
             escopo.ServiceProvider.GetRequiredService<ProtetorDeToken>(),
-            Options.Create(new SeedOptions { NumeroDeTeste = numeroDeTeste }),
+            escopo.ServiceProvider.GetRequiredService<IHashDeSenha>(),
+            Options.Create(opcoes),
             fila.Relogio,
             NullLogger<SeedDeDesenvolvimento>.Instance);
 
@@ -224,6 +267,12 @@ public class SeedDeDesenvolvimentoTests(ApiComPostgresFactory postgres)
 
     private static NumeroDeTesteOptions NumeroDeTesteCompleto(string token) =>
         new() { PhoneNumberId = NumeroDeTeste, WabaId = WabaDeTeste, AccessToken = token };
+
+    private static async Task<List<Usuario>> Usuarios(FilaDeTeste fila)
+    {
+        await using var escopo = fila.Servicos.CreateAsyncScope();
+        return await escopo.ServiceProvider.GetRequiredService<AppDbContext>().Usuarios.AsNoTracking().ToListAsync(Cancelamento);
+    }
 
     private static async Task<List<Clinica>> ClinicasDoSeed(FilaDeTeste fila)
     {

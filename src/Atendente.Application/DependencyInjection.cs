@@ -1,3 +1,4 @@
+using Atendente.Application.Acesso;
 using Atendente.Application.Agenda;
 using Atendente.Application.Agente;
 using Atendente.Application.Agente.Ferramentas;
@@ -25,6 +26,9 @@ public static class DependencyInjection
 
         // Os prazos da conversa (inatividade e tempo limite com a equipe), chamados pela rotina de conversas inativas.
         services.AddScoped<IAplicarPrazosDaConversa, AplicarPrazosDaConversa>();
+
+        // O login da API administrativa.
+        services.AddScoped<IEntrar, Entrar>();
 
         // Os modelos de prompt são lidos uma vez; montar o prompt não guarda estado.
         services.AddSingleton<PromptBuilder>();

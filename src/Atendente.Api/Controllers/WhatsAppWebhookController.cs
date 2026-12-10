@@ -5,12 +5,15 @@ using System.Text.Json.Nodes;
 using Atendente.Api.Filters;
 using Atendente.Infrastructure.WhatsApp;
 using Atendente.Infrastructure.WhatsApp.Webhook;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
 namespace Atendente.Api.Controllers;
 
+// A Meta não manda token: a origem é provada pelo verify token e pela assinatura de cada notificação.
 [ApiController]
+[AllowAnonymous]
 [Route("webhooks/whatsapp")]
 public sealed class WhatsAppWebhookController(
     IOptions<WhatsAppOptions> opcoes,

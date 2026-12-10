@@ -404,6 +404,17 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
 
 - Assinatura do webhook validada em toda requisição.
 - API administrativa autenticada (JWT), com os papéis Admin (operador da plataforma) e Clinica.
+
+#### Autenticação
+
+- `Usuario`: e-mail (guardado em minúsculas, único), hash da senha, papel e, no papel Clinica, a clínica. O banco recusa Admin com clínica e usuário da clínica sem ela.
+- Senha com 12 a 128 caracteres, guardada só como hash PBKDF2 com sal (o `PasswordHasher` do ASP.NET Core). Hash feito com parâmetros antigos é refeito no próximo login.
+- `POST /auth/login` troca e-mail e senha por um JWT assinado com HMAC-SHA256, válido por 1 hora, sem refresh. E-mail sem conta e senha errada dão a mesma resposta (401) e levam o mesmo tempo. Limite de 10 tentativas por minuto por IP.
+- O token leva o id do usuário (`sub`), o papel (`role`) e, no papel Clinica, a clínica (`clinica_id`). `GET /auth/eu` devolve esses dados.
+- Fechado por padrão: toda rota exige token, menos o webhook do WhatsApp (que tem a assinatura da Meta), `/health` e o login.
+- Rotas de dados de uma clínica ficam em `clinicas/{clinicaId}/...`. Um filtro define o tenant da requisição pela rota: o Admin acessa qualquer clínica, o usuário da clínica só a dele (outra clínica: 403). Daí em diante valem o filtro global e o interceptor, como no worker.
+- O primeiro Admin é criado na subida a partir de `AdminInicial:Email` e `AdminInicial:Senha`, se ainda não existe nenhum. Os usuários das clínicas entram com o cadastro de clínicas (passo 5.2); em desenvolvimento, o seed cria um por clínica fictícia.
+- Chave de assinatura (`Autenticacao:ChaveDeAssinatura`, pelo menos 32 caracteres) validada na subida: sem ela, a Api não sobe.
 - Limite de requisições por paciente e por clínica.
 - Prompt injection: as ferramentas só leem dados do tenant atual, nenhuma ferramenta executa ação destrutiva e a resposta tem tamanho máximo.
 

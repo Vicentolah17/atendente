@@ -6,6 +6,10 @@
 
   <ItemGroup>
     <PackageReference Include="AspNetCore.HealthChecks.NpgSql" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <!-- Vem pelo JwtBearer (via Microsoft.IdentityModel.Tokens) na 10.0.2, com a CVE-2026-128145.
+         Referência direta para subir para a versão corrigida; pode sair quando o JwtBearer já trouxer ela. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <!-- Só para o dotnet ef gerar migrations: não vai junto na publicação. -->

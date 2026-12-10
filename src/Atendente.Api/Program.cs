@@ -1,7 +1,16 @@
+using System.Threading.RateLimiting;
+using Atendente.Api.Autenticacao;
+using Atendente.Api.Controllers;
 using Atendente.Api.Filters;
 using Atendente.Application;
+using Atendente.Application.Acesso;
 using Atendente.Infrastructure;
+using Atendente.Infrastructure.Acesso;
 using Atendente.Infrastructure.Persistencia.Seed;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using Serilog.Formatting.Compact;
 
@@ -42,6 +51,49 @@ try
     builder.Services.AddApplication();
     builder.Services.AddInfrastructure(builder.Configuration, connectionStringPostgres);
 
+    // API administrativa: JWT com os papéis Admin e Clinica.
+    builder.Services.AddOptions<AutenticacaoOptions>()
+        .Bind(builder.Configuration.GetSection(AutenticacaoOptions.Secao))
+        .ValidateOnStart();
+    builder.Services.AddSingleton<IValidateOptions<AutenticacaoOptions>, AutenticacaoOptionsValidator>();
+    builder.Services.AddSingleton<IEmissorDeToken, EmissorDeTokenJwt>();
+
+    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+    builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+        .Configure<IOptions<AutenticacaoOptions>>((jwt, autenticacao) =>
+        {
+            var configuracao = autenticacao.Value;
+
+            // As claims ficam com os nomes do token ("sub", "role"), sem a tradução para os nomes longos do .NET.
+            jwt.MapInboundClaims = false;
+            jwt.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidIssuer = configuracao.Emissor,
+                ValidAudience = configuracao.Audiencia,
+                IssuerSigningKey = EmissorDeTokenJwt.ChaveDeAssinatura(configuracao),
+                ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                NameClaimType = ClaimsDoUsuario.Id,
+                RoleClaimType = ClaimsDoUsuario.Papel,
+                ClockSkew = TimeSpan.FromSeconds(30),
+            };
+        });
+
+    // Fechado por padrão: rota sem [AllowAnonymous] exige login.
+    builder.Services.AddAuthorizationBuilder()
+        .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+
+    builder.Services.AddRateLimiter(limites =>
+    {
+        limites.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        limites.AddPolicy(AutenticacaoController.PoliticaDeLogin, contexto =>
+        {
+            var tentativas = contexto.RequestServices.GetRequiredService<IOptions<AutenticacaoOptions>>().Value.TentativasDeLoginPorMinuto;
+            return RateLimitPartition.GetFixedWindowLimiter(
+                contexto.Connection.RemoteIpAddress?.ToString() ?? "sem-ip",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = tentativas, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 });
+        });
+    });
+
     builder.Services.AddControllers();
     builder.Services.AddScoped<ValidarAssinaturaWhatsAppFilter>();
     builder.Services.AddOpenApi();
@@ -52,18 +104,26 @@ try
 
     if (app.Environment.IsDevelopment())
     {
-        app.MapOpenApi();
+        app.MapOpenApi().AllowAnonymous();
 
         // Clínicas fictícias para testar à mão. Precisa do banco já criado (dotnet ef database update).
         await using var escopo = app.Services.CreateAsyncScope();
         await escopo.ServiceProvider.GetRequiredService<SeedDeDesenvolvimento>().ExecutarAsync(app.Lifetime.ApplicationStopping);
     }
 
+    // O primeiro Admin, se ainda não existe nenhum e AdminInicial está configurado.
+    await using (var escopo = app.Services.CreateAsyncScope())
+    {
+        await escopo.ServiceProvider.GetRequiredService<GarantirAdminInicial>().ExecutarAsync(app.Lifetime.ApplicationStopping);
+    }
+
     app.UseHttpsRedirection();
 
+    app.UseAuthentication();
     app.UseAuthorization();
+    app.UseRateLimiter();
 
-    app.MapHealthChecks("/health");
+    app.MapHealthChecks("/health").AllowAnonymous();
     app.MapControllers();
 
     app.Run();

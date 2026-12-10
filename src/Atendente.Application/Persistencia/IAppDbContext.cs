@@ -1,3 +1,4 @@
+using Atendente.Domain.Acesso;
 using Atendente.Domain.Agendamento;
 using Atendente.Domain.Atendimento;
 using Atendente.Domain.Clinicas;
@@ -28,6 +29,9 @@ public interface IAppDbContext
     DbSet<SolicitacaoAgendamento> SolicitacoesAgendamento { get; }
 
     DbSet<Handoff> Handoffs { get; }
+
+    /// <summary>Usuários da API administrativa. Sem filtro de clínica: o login procura pelo e-mail.</summary>
+    DbSet<Usuario> Usuarios { get; }
 
     /// <summary>A clínica do escopo, com os números de WhatsApp dela.</summary>
     /// <exception cref="Tenancy.TenantNaoDefinidoException">O escopo não tem clínica.</exception>

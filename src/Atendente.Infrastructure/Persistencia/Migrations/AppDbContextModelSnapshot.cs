@@ -23,6 +23,54 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Atendente.Domain.Acesso.Usuario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("ClinicaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Papel")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("papel");
+
+                    b.Property<string>("SenhaHash")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("senha_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_usuarios");
+
+                    b.HasIndex("ClinicaId")
+                        .HasDatabaseName("ix_usuarios_clinica_id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_usuarios_email");
+
+                    b.ToTable("usuarios", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_usuarios_papel_e_clinica", "(papel = 'Admin' AND clinica_id IS NULL) OR (papel = 'Clinica' AND clinica_id IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Atendente.Domain.Agendamento.SolicitacaoAgendamento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -826,6 +874,15 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasDatabaseName("ix_usos_mensais_clinica_id_mes");
 
                     b.ToTable("usos_mensais", (string)null);
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Acesso.Usuario", b =>
+                {
+                    b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_usuarios_clinicas_clinica_id");
                 });
 
             modelBuilder.Entity("Atendente.Domain.Agendamento.SolicitacaoAgendamento", b =>
