@@ -2,6 +2,7 @@ using Atendente.Application.Agenda;
 using Atendente.Application.Agente;
 using Atendente.Application.Agente.Ferramentas;
 using Atendente.Application.Mensageria;
+using Atendente.Application.Recepcao;
 using Atendente.Application.Tenancy;
 using Atendente.Application.Uso;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +18,9 @@ public static class DependencyInjection
         services.AddScoped<IProcessarMensagemRecebida, AtenderPaciente>();
         services.AddScoped<IAvisarFalhaNoAtendimento, AvisarFalhaNoAtendimento>();
         services.AddScoped<IAtualizarStatusMensagem, AtualizarStatusMensagem>();
+
+        // O aviso por template para a recepção, chamado pelo worker de avisos.
+        services.AddScoped<IAvisarRecepcao, AvisarRecepcao>();
 
         // Os modelos de prompt são lidos uma vez; montar o prompt não guarda estado.
         services.AddSingleton<PromptBuilder>();

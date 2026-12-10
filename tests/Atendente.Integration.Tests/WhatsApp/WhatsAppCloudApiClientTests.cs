@@ -159,6 +159,56 @@ public class WhatsAppCloudApiClientTests
         Assert.Null(meta.Url);
     }
 
+    [Fact]
+    public async Task EnviarTemplateAsync_ParametrosDoCorpo_MandaNoFormatoDaCloudApiEDevolveOWamid()
+    {
+        var meta = new MetaFalsa(HttpStatusCode.OK, RespostaDeSucesso);
+        var template = new TemplateWhatsApp("aviso_de_handoff", "pt_BR", ["Maria", "+5563900000001", "limpeza de pele", "Quer reclamar."]);
+
+        var wamid = await CriarGateway(meta).EnviarTemplateAsync(PhoneNumberId, Destinatario, template, Cancelamento);
+
+        Assert.Equal("wamid.enviada-0001", wamid);
+        Assert.Equal($"https://graph.facebook.com/v26.0/{PhoneNumberId}/messages", meta.Url?.ToString());
+        Assert.Equal($"Bearer {AccessToken}", meta.Autorizacao);
+        var corpo = JsonNode.Parse(meta.Corpo!)!;
+        Assert.Equal("whatsapp", corpo["messaging_product"]!.GetValue<string>());
+        Assert.Equal("individual", corpo["recipient_type"]!.GetValue<string>());
+        Assert.Equal(Destinatario, corpo["to"]!.GetValue<string>());
+        Assert.Equal("template", corpo["type"]!.GetValue<string>());
+        Assert.Equal("aviso_de_handoff", corpo["template"]!["name"]!.GetValue<string>());
+        Assert.Equal("pt_BR", corpo["template"]!["language"]!["code"]!.GetValue<string>());
+        var componente = Assert.Single(corpo["template"]!["components"]!.AsArray())!;
+        Assert.Equal("body", componente["type"]!.GetValue<string>());
+        Assert.Equal(
+            ["Maria", "+5563900000001", "limpeza de pele", "Quer reclamar."],
+            componente["parameters"]!.AsArray().Select(p => p!["text"]!.GetValue<string>()));
+        Assert.All(componente["parameters"]!.AsArray(), p => Assert.Equal("text", p!["type"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public async Task EnviarTemplateAsync_SemParametros_MandaSemComponentes()
+    {
+        var meta = new MetaFalsa(HttpStatusCode.OK, RespostaDeSucesso);
+
+        await CriarGateway(meta).EnviarTemplateAsync(PhoneNumberId, Destinatario, new TemplateWhatsApp("boas_vindas", "pt_BR", []), Cancelamento);
+
+        Assert.Empty(JsonNode.Parse(meta.Corpo!)!["template"]!["components"]!.AsArray());
+    }
+
+    [Fact]
+    public async Task EnviarTemplateAsync_TemplateInexistente_LancaFalhaComOCodigoDaMeta()
+    {
+        var meta = new MetaFalsa(
+            HttpStatusCode.NotFound,
+            """{"error":{"message":"(#132001) Template name does not exist in the translation","type":"OAuthException","code":132001,"fbtrace_id":"Aficticio"}}""");
+        var template = new TemplateWhatsApp("aviso_de_handoff", "pt_BR", ["Maria"]);
+
+        var erro = await Assert.ThrowsAsync<FalhaNoEnvioException>(
+            () => CriarGateway(meta).EnviarTemplateAsync(PhoneNumberId, Destinatario, template, Cancelamento));
+
+        Assert.Equal(132001, erro.CodigoErro);
+    }
+
     private static CancellationToken Cancelamento => TestContext.Current.CancellationToken;
 
     private static IWhatsAppGateway CriarGateway(MetaFalsa meta, CredenciaisFalsas? credenciais = null)

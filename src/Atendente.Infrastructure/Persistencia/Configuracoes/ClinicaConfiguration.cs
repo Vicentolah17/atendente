@@ -19,6 +19,7 @@ internal sealed class ClinicaConfiguration : IEntityTypeConfiguration<Clinica>
         builder.Property(c => c.FusoHorario).HasMaxLength(Clinica.TamanhoMaximoFusoHorario);
         builder.Property(c => c.Endereco).HasMaxLength(Clinica.TamanhoMaximoEndereco);
         builder.Property(c => c.Convenios).HasMaxLength(Clinica.TamanhoMaximoConvenios);
+        builder.Property(c => c.TelefoneDaRecepcao).HasColumnName("telefone_recepcao").HasMaxLength(Clinica.TamanhoMaximoTelefone);
 
         // A configuração do agente é um value object: vira colunas na própria tabela de clínicas.
         builder.ComplexProperty(c => c.Agente, agente =>

@@ -68,6 +68,45 @@ public class ClinicaTests
         Assert.Equal(11, local.Hour);
     }
 
+    [Theory]
+    [InlineData("5563900000002", "5563900000002")]
+    [InlineData(" +5563900000002 ", "5563900000002")]
+    public void InformarTelefoneDaRecepcao_TelefoneValido_GuardaSoOsDigitos(string telefone, string esperado)
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        clinica.InformarTelefoneDaRecepcao(telefone);
+
+        Assert.Equal(esperado, clinica.TelefoneDaRecepcao);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void InformarTelefoneDaRecepcao_Vazio_TiraOTelefone(string? telefone)
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+        clinica.InformarTelefoneDaRecepcao("5563900000002");
+
+        clinica.InformarTelefoneDaRecepcao(telefone);
+
+        Assert.Null(clinica.TelefoneDaRecepcao);
+    }
+
+    [Theory]
+    [InlineData("63900000")]
+    [InlineData("5563900000000000")]
+    [InlineData("(63) 90000-0002")]
+    [InlineData("556390000000a")]
+    public void InformarTelefoneDaRecepcao_TelefoneInvalido_LancaArgumentException(string telefone)
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        Assert.Throws<ArgumentException>(() => clinica.InformarTelefoneDaRecepcao(telefone));
+        Assert.Null(clinica.TelefoneDaRecepcao);
+    }
+
     [Fact]
     public void Suspender_ClinicaAtiva_DeixaDeEstarAtiva()
     {

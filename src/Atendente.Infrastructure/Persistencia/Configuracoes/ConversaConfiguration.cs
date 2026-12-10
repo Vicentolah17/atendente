@@ -37,6 +37,7 @@ internal sealed class ConversaConfiguration : IEntityTypeConfiguration<Conversa>
 
         builder.Property(c => c.Estado).HasConversion<string>().HasMaxLength(30);
         builder.Property(c => c.Resumo).HasMaxLength(Conversa.TamanhoMaximoResumo);
+        builder.Property(c => c.PhoneNumberId).HasMaxLength(NumeroWhatsApp.TamanhoMaximoId);
 
         // A conversa vai mudar de estado por mais de um caminho (worker, recepção, rotina de inatividade).
         // Com a coluna xmin, quem gravar por último sobre um dado velho recebe conflito em vez de sobrescrever.

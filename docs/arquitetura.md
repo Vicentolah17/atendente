@@ -165,14 +165,14 @@ Como a contagem funciona (`UsoMensal`, `ContadorDeUso` e o registro de uso):
 
 | Entidade | Campos principais |
 |---|---|
-| `Clinica` (tenant) | Nome, nicho, status, fuso horário, endereço, convênios. `NumeroWhatsApp` (`phone_number_id`, `waba_id`, token criptografado). `NumeroRecepcao` (destino do handoff). `ConfiguracaoAgente` (nome do agente, tom, regras extras, modelo de IA, limites). |
+| `Clinica` (tenant) | Nome, nicho, status, fuso horário, endereço, convênios. `NumeroWhatsApp` (`phone_number_id`, `waba_id`, token criptografado). `TelefoneDaRecepcao` (destino do aviso de handoff; vazio, sem aviso). `ConfiguracaoAgente` (nome do agente, tom, regras extras, modelo de IA, limites). |
 | `Procedimento` | Nome, descrição, tipo de preço (fixo, a partir de, sob avaliação), valor, duração, ativo. |
 | `HorarioFuncionamento` | Dia da semana, abertura, fechamento. |
 | `Paciente` | Telefone (`wa_id`), nome, origem do contato, data do primeiro contato, aceite do aviso de privacidade, etapa do funil, interesse, urgência (baixa, média, alta). |
 | `Conversa` | Paciente, estado, janela de 24h aberta até, resumo da conversa e até qual mensagem ele cobre, transferida para humano em. |
 | `Mensagem` | Conversa, direção (entrada ou saída), tipo, conteúdo, `wamid` (id da Meta), status de entrega, tokens usados, criada em. |
 | `SolicitacaoAgendamento` | Paciente, conversa, procedimento, preferência de data e período, observação, status (Pendente, Confirmada, Cancelada). |
-| `Handoff` | Conversa, paciente, origem (agente ou falha no atendimento), motivo, resumo para a recepção, criado em, resolvido em, aviso de espera enviado em. |
+| `Handoff` | Conversa, paciente, origem (agente ou falha no atendimento), motivo, resumo para a recepção, criado em, resolvido em, aviso de espera enviado em. Aviso à recepção: situação (pendente, enviado, falhou, sem telefone), tentativas, próxima tentativa, wamid e último erro. |
 | `UsoMensal` | Clínica, mês (no fuso da clínica), conversas, mensagens recebidas, mensagens enviadas por categoria da Meta, tokens de entrada, saída e cache, custo estimado da IA em dólares. |
 | `MensagemEntrada` (fila) | Payload bruto, `wamid`, `ClinicaId`, remetente (`wa_id`), status (Pendente, Processando, Processada, Falhou), tentativas, próximo processamento. |
 
@@ -252,7 +252,7 @@ A tabela fica no código em `MaquinaDeEstadosDaConversa`. A `Conversa` só muda 
 - Esgotadas as tentativas: o paciente recebe uma mensagem fixa de que a resposta já vem, o handoff é aberto e o operador recebe alerta.
 - Falha definitiva sem esperar as tentativas: a IA recusou, parou por limite de tokens, terminou sem texto ou passou do limite de chamadas de ferramentas. Tentar de novo daria o mesmo resultado, então o grupo sai da fila na hora.
 - A mensagem fixa é enviada depois de a falha estar gravada, num escopo novo, e entra na conversa e no uso da clínica. Se ela também falhar, fica só o log de erro.
-- A falha definitiva abre o handoff (origem: falha no atendimento) antes de enviar a mensagem fixa: mesmo que a mensagem não saia, a equipe fica com a conversa. O erro vai para o log e para `MensagemEntrada`. O aviso para a recepção por template entra no passo 4.3, e o alerta ao operador, na Fase 6.
+- A falha definitiva abre o handoff (origem: falha no atendimento) antes de enviar a mensagem fixa: mesmo que a mensagem não saia, a equipe fica com a conversa. O erro vai para o log e para `MensagemEntrada`. O aviso para a recepção sai por template, como em qualquer handoff, e o alerta ao operador entra na Fase 6.
 
 ### Atendimento pelo agente
 
@@ -332,6 +332,28 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
 - O agente avisa o paciente que a equipe vai entrar em contato.
 - O sistema envia ao WhatsApp normal da recepção, por template, o nome, o telefone, o interesse e o resumo da conversa.
 - A recepção chama o paciente pelo número principal da clínica.
+
+#### Aviso à recepção
+
+- O handoff funciona como caixa de saída: nasce com o aviso pendente, gravado na mesma transação da conversa. Um worker próprio envia depois. Se a aplicação cair entre a transferência e o envio, o aviso não se perde.
+- O worker reserva um aviso por vez em todas as clínicas (`FOR UPDATE SKIP LOCKED`, como a fila de entrada) e envia no escopo da clínica dele. A reserva vence depois de um tempo limite, e outro worker retoma o aviso.
+- O template sai pelo número da clínica em que o paciente escreveu, porque os templates são aprovados por conta do WhatsApp Business. Conversa antiga, sem esse dado, usa o primeiro número da clínica.
+- Template `aviso_de_handoff`, categoria utilidade, pt_BR, quatro variáveis no corpo, nesta ordem: nome, telefone, interesse e resumo. Sem nome ou interesse, vai "não informado". Sem resumo, vai o motivo. As variáveis ficam numa linha só, e o resumo é cortado em 500 caracteres.
+- Corpo cadastrado na Meta:
+
+  ```text
+  Nova conversa transferida para a equipe.
+  Paciente: {{1}}
+  Telefone: {{2}}
+  Interesse: {{3}}
+  Resumo: {{4}}
+  Responda ao paciente pelo número principal da clínica.
+  ```
+
+- Falha de envio: nova tentativa com espera que dobra (padrão: 30 segundos, até 5 tentativas). Erro que não muda tentando de novo (template inexistente, pausado, desativado ou com variáveis erradas) encerra o aviso como falhou na hora. O erro fica no handoff e no log.
+- Clínica sem telefone da recepção: o aviso fica como sem telefone, com alerta no log. O paciente não é afetado em nenhum caso.
+- O template não é gravado como mensagem da conversa: o histórico é só entre o paciente e a clínica. Ele conta no uso mensal como mensagem de utilidade.
+- Ajustes na seção `AvisosDaRecepcao` (intervalo de consulta, tentativas, espera inicial e tempo limite do envio), todos com valor padrão.
 
 ### Agenda
 

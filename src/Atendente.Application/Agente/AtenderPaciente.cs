@@ -50,6 +50,7 @@ public sealed class AtenderPaciente(
         var conversaComecando = conversa.Estado is EstadoConversa.Nova or EstadoConversa.Encerrada;
 
         var (novas, ultimaRecebida) = await GravarRecebidasAsync(conversa, mensagens, agora, cancellationToken);
+        conversa.RegistrarNumeroDaClinica(primeira.PhoneNumberId);
         await banco.SaveChangesAsync(cancellationToken);
         await contador.RegistrarAsync(
             IncrementoDeUso.DeMensagensRecebidas(novas)

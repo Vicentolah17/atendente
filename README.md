@@ -133,6 +133,25 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
 
    The temporary access token from API Setup expires after 24 hours. Set the new one and restart the API: the seed replaces the stored token.
 
+   Optional: to receive the front desk notice when a conversation is handed over to a human, set the WhatsApp that plays the aesthetics clinic's front desk (digits only, with the country code). With the Meta test number, it must be on the number's allowed recipient list:
+
+   ```bash
+   dotnet user-secrets set "Seed:TelefoneDaRecepcao" "YOUR_PHONE_WITH_COUNTRY_CODE" --project src/Atendente.Api
+   ```
+
+   The notice is a message template, so it must exist and be approved in the clinic's WhatsApp Business account. Create it in WhatsApp Manager with the name `aviso_de_handoff`, category Utility, language Portuguese (BR) and this body, using fictitious sample values:
+
+   ```text
+   Nova conversa transferida para a equipe.
+   Paciente: {{1}}
+   Telefone: {{2}}
+   Interesse: {{3}}
+   Resumo: {{4}}
+   Responda ao paciente pelo número principal da clínica.
+   ```
+
+   Until it is approved, the notice fails and the handoff records the error. The patient is not affected.
+
 4. Create the tables. The `dotnet-ef` version is pinned in `dotnet-tools.json`:
 
    ```bash

@@ -68,6 +68,11 @@ public sealed class SeedDeDesenvolvimento(
             await GarantirNumeroDeTesteAsync(estetica, numeroDeTeste, cancellationToken);
         }
 
+        if (!string.IsNullOrWhiteSpace(opcoes.Value.TelefoneDaRecepcao))
+        {
+            estetica.InformarTelefoneDaRecepcao(opcoes.Value.TelefoneDaRecepcao);
+        }
+
         await contexto.SaveChangesAsync(cancellationToken);
 
         await GarantirCatalogoAsync(estetica, ProcedimentosDaEstetica, HorariosDaEstetica, cancellationToken);

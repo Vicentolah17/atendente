@@ -21,6 +21,15 @@ internal sealed class HandoffConfiguration : IEntityTypeConfiguration<Handoff>
         builder.Property(h => h.Motivo).HasMaxLength(Handoff.TamanhoMaximoMotivo);
         builder.Property(h => h.Resumo).HasMaxLength(Handoff.TamanhoMaximoResumo);
 
+        builder.Property(h => h.AvisoARecepcao).HasConversion<string>().HasMaxLength(20);
+        builder.Property(h => h.WamidDoAvisoARecepcao).HasMaxLength(200);
+        builder.Property(h => h.UltimoErroDoAvisoARecepcao).HasMaxLength(Handoff.TamanhoMaximoErro);
+
+        // O worker de avisos procura, em todas as clínicas, os avisos pendentes que já podem sair.
+        builder.HasIndex(h => h.ProximoAvisoARecepcaoEm)
+            .HasFilter("aviso_a_recepcao = 'Pendente'")
+            .HasDatabaseName("ix_handoffs_aviso_a_recepcao_pendente");
+
         // No máximo um handoff aberto por conversa: dois workers transferindo juntos não abrem dois.
         builder.HasIndex(h => h.ConversaId)
             .IsUnique()

@@ -10,6 +10,8 @@ public sealed class Clinica
     public const int TamanhoMaximoEndereco = 300;
     public const int TamanhoMaximoFusoHorario = 60;
     public const int TamanhoMaximoConvenios = 500;
+    public const int TamanhoMinimoTelefone = 10;
+    public const int TamanhoMaximoTelefone = 15;
 
     /// <summary>Palmas-TO não tem horário de verão e segue o fuso do Tocantins.</summary>
     public const string FusoHorarioPadrao = "America/Araguaina";
@@ -35,6 +37,9 @@ public sealed class Clinica
     /// Vazio quando a clínica ainda não informou: o agente não pode concluir nada.
     /// </summary>
     public string? Convenios { get; private set; }
+
+    /// <summary>WhatsApp da recepção, que recebe o aviso das conversas transferidas. Vazio: sem aviso.</summary>
+    public string? TelefoneDaRecepcao { get; private set; }
 
     public DateTimeOffset CriadaEm { get; private set; }
 
@@ -77,6 +82,29 @@ public sealed class Clinica
 
     public void InformarConvenios(string? convenios) =>
         Convenios = string.IsNullOrWhiteSpace(convenios) ? null : Validar(convenios, TamanhoMaximoConvenios, nameof(convenios));
+
+    /// <summary>
+    /// Informa o WhatsApp da recepção (o celular comum da equipe), que recebe o aviso de cada
+    /// conversa transferida. Só dígitos, com o código do país, como "5563999990000"; vazio desliga o aviso.
+    /// </summary>
+    public void InformarTelefoneDaRecepcao(string? telefone)
+    {
+        if (string.IsNullOrWhiteSpace(telefone))
+        {
+            TelefoneDaRecepcao = null;
+            return;
+        }
+
+        var limpo = telefone.Trim().TrimStart('+');
+        if (limpo.Length is < TamanhoMinimoTelefone or > TamanhoMaximoTelefone || !limpo.All(char.IsAsciiDigit))
+        {
+            throw new ArgumentException(
+                $"O telefone da recepção deve ter de {TamanhoMinimoTelefone} a {TamanhoMaximoTelefone} dígitos, com o código do país.",
+                nameof(telefone));
+        }
+
+        TelefoneDaRecepcao = limpo;
+    }
 
     public void ConfigurarAgente(ConfiguracaoAgente configuracao)
     {

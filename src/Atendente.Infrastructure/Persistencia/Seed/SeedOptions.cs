@@ -10,6 +10,12 @@ public sealed class SeedOptions
     /// Vem dos user-secrets; sem ele, as clínicas ficam só com números fictícios, que não enviam nada.
     /// </summary>
     public NumeroDeTesteOptions? NumeroDeTeste { get; init; }
+
+    /// <summary>
+    /// WhatsApp que recebe, como recepção da clínica de estética, o aviso das conversas transferidas.
+    /// Vem dos user-secrets (é um número real); sem ele, a clínica fica sem aviso à recepção.
+    /// </summary>
+    public string? TelefoneDaRecepcao { get; init; }
 }
 
 public sealed class NumeroDeTesteOptions

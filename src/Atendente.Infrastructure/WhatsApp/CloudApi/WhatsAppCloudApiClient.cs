@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace Atendente.Infrastructure.WhatsApp.CloudApi;
 
 /// <summary>
-/// Envia mensagens pela WhatsApp Cloud API: POST {versão}/{phone-number-id}/messages.
+/// Envia mensagens (texto e template) pela WhatsApp Cloud API: POST {versão}/{phone-number-id}/messages.
 /// Cada clínica tem o próprio número e o próprio token, então o token vai em cada requisição,
 /// e não fixo no HttpClient.
 /// </summary>
@@ -33,12 +33,38 @@ public sealed class WhatsAppCloudApiClient(
         ArgumentException.ThrowIfNullOrWhiteSpace(texto);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(texto.Length, IWhatsAppGateway.TamanhoMaximoTexto, nameof(texto));
 
+        return await EnviarAsync(phoneNumberId, new RequisicaoTexto(To: destinatario, Text: new Texto(texto)), cancellationToken);
+    }
+
+    public async Task<string> EnviarTemplateAsync(
+        string phoneNumberId, string destinatario, TemplateWhatsApp template, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(phoneNumberId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinatario);
+        ArgumentNullException.ThrowIfNull(template);
+        ArgumentException.ThrowIfNullOrWhiteSpace(template.Nome);
+        ArgumentException.ThrowIfNullOrWhiteSpace(template.Idioma);
+
+        // Formato da Cloud API: componente "body" com as variáveis, na ordem, como parâmetros de texto.
+        var componentes = template.ParametrosDoCorpo.Count == 0
+            ? []
+            : new[] { new Componente("body", [.. template.ParametrosDoCorpo.Select(p => new Parametro(p))]) };
+        var corpo = new RequisicaoTemplate(
+            To: destinatario,
+            Template: new Template(template.Nome, new Idioma(template.Idioma), componentes));
+
+        return await EnviarAsync(phoneNumberId, corpo, cancellationToken);
+    }
+
+    /// <summary>POST no /messages do número, com o token da clínica dona dele. Devolve o wamid.</summary>
+    private async Task<string> EnviarAsync<TCorpo>(string phoneNumberId, TCorpo corpo, CancellationToken cancellationToken)
+    {
         var credencial = await credenciais.ObterAsync(phoneNumberId, cancellationToken);
 
         using var requisicao = new HttpRequestMessage(
             HttpMethod.Post, $"{opcoes.Value.GraphApiVersion}/{credencial.PhoneNumberId}/messages")
         {
-            Content = JsonContent.Create(new RequisicaoTexto(To: destinatario, Text: new Texto(texto)), options: Json),
+            Content = JsonContent.Create(corpo, options: Json),
         };
         requisicao.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credencial.AccessToken);
 
@@ -63,8 +89,8 @@ public sealed class WhatsAppCloudApiClient(
                 throw await CriarFalhaAsync(resposta, cancellationToken);
             }
 
-            var corpo = await LerJsonAsync<RespostaEnvio>(resposta, cancellationToken);
-            var wamid = corpo?.Messages?.FirstOrDefault()?.Id;
+            var lida = await LerJsonAsync<RespostaEnvio>(resposta, cancellationToken);
+            var wamid = lida?.Messages?.FirstOrDefault()?.Id;
             if (string.IsNullOrWhiteSpace(wamid))
             {
                 throw new FalhaNoEnvioException("A Cloud API respondeu sucesso sem o id da mensagem.");
@@ -115,6 +141,26 @@ public sealed class WhatsAppCloudApiClient(
     private sealed record Texto(string Body)
     {
         public bool PreviewUrl => false;
+    }
+
+    private sealed record RequisicaoTemplate(string To, Template Template)
+    {
+        public string MessagingProduct => "whatsapp";
+
+        public string RecipientType => "individual";
+
+        public string Type => "template";
+    }
+
+    private sealed record Template(string Name, Idioma Language, IReadOnlyList<Componente> Components);
+
+    private sealed record Idioma(string Code);
+
+    private sealed record Componente(string Type, IReadOnlyList<Parametro> Parameters);
+
+    private sealed record Parametro(string Text)
+    {
+        public string Type => "text";
     }
 
     private sealed record RespostaEnvio(IReadOnlyList<MensagemCriada>? Messages);

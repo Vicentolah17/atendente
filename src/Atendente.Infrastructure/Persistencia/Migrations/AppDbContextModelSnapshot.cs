@@ -118,6 +118,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("paciente_id");
 
+                    b.Property<string>("PhoneNumberId")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("phone_number_id");
+
                     b.Property<string>("Resumo")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)")
@@ -156,6 +161,12 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AvisoARecepcao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("aviso_a_recepcao");
+
                     b.Property<DateTimeOffset?>("AvisoDeEsperaEnviadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("aviso_de_espera_enviado_em");
@@ -188,6 +199,14 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("paciente_id");
 
+                    b.Property<DateTimeOffset?>("ProximoAvisoARecepcaoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proximo_aviso_a_recepcao_em");
+
+                    b.Property<DateTimeOffset?>("RecepcaoAvisadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recepcao_avisada_em");
+
                     b.Property<DateTimeOffset?>("ResolvidoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolvido_em");
@@ -196,6 +215,20 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("resumo");
+
+                    b.Property<int>("TentativasDeAvisoARecepcao")
+                        .HasColumnType("integer")
+                        .HasColumnName("tentativas_de_aviso_a_recepcao");
+
+                    b.Property<string>("UltimoErroDoAvisoARecepcao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("ultimo_erro_do_aviso_a_recepcao");
+
+                    b.Property<string>("WamidDoAvisoARecepcao")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("wamid_do_aviso_a_recepcao");
 
                     b.HasKey("Id")
                         .HasName("pk_handoffs");
@@ -207,6 +240,10 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
 
                     b.HasIndex("PacienteId")
                         .HasDatabaseName("ix_handoffs_paciente_id");
+
+                    b.HasIndex("ProximoAvisoARecepcaoEm")
+                        .HasDatabaseName("ix_handoffs_aviso_a_recepcao_pendente")
+                        .HasFilter("aviso_a_recepcao = 'Pendente'");
 
                     b.HasIndex("ClinicaId", "CriadoEm")
                         .HasDatabaseName("ix_handoffs_clinica_id_criado_em");
@@ -371,6 +408,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("status");
+
+                    b.Property<string>("TelefoneDaRecepcao")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("telefone_recepcao");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Agente", "Atendente.Domain.Clinicas.Clinica.Agente#ConfiguracaoAgente", b1 =>
                         {

@@ -1,4 +1,5 @@
 using Atendente.Domain.Clinicas;
+using Atendente.Domain.Mensageria;
 
 namespace Atendente.Domain.Atendimento;
 
@@ -11,6 +12,8 @@ public sealed class Handoff : IPertenceAClinica
     public const int TamanhoMaximoMotivo = TransicaoConversa.TamanhoMaximoDetalhe;
 
     public const int TamanhoMaximoResumo = 1_000;
+
+    public const int TamanhoMaximoErro = 500;
 
     public Guid Id { get; private set; }
 
@@ -41,6 +44,21 @@ public sealed class Handoff : IPertenceAClinica
     public DateTimeOffset? AvisoDeEsperaEnviadoEm { get; private set; }
 
     public bool Aberto => ResolvidoEm is null;
+
+    /// <summary>O aviso para o WhatsApp da recepção, enviado por template depois que o handoff é gravado.</summary>
+    public SituacaoAvisoRecepcao AvisoARecepcao { get; private set; }
+
+    /// <summary>Quando o aviso pode ser tentado. Vazio quando não há mais o que tentar.</summary>
+    public DateTimeOffset? ProximoAvisoARecepcaoEm { get; private set; }
+
+    public int TentativasDeAvisoARecepcao { get; private set; }
+
+    /// <summary>O wamid do template, para cruzar com os webhooks de status da Meta.</summary>
+    public string? WamidDoAvisoARecepcao { get; private set; }
+
+    public DateTimeOffset? RecepcaoAvisadaEm { get; private set; }
+
+    public string? UltimoErroDoAvisoARecepcao { get; private set; }
 
     // Usado pelo EF Core ao ler do banco.
     private Handoff()
@@ -76,7 +94,61 @@ public sealed class Handoff : IPertenceAClinica
             Motivo = motivoLimpo,
             Resumo = resumoLimpo,
             CriadoEm = instante,
+            AvisoARecepcao = SituacaoAvisoRecepcao.Pendente,
+            ProximoAvisoARecepcaoEm = instante,
         };
+    }
+
+    /// <summary>A Meta aceitou o template para a recepção.</summary>
+    public void RegistrarRecepcaoAvisada(string wamid, DateTimeOffset agora)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(wamid);
+        GarantirAvisoPendente();
+
+        TentativasDeAvisoARecepcao++;
+        AvisoARecepcao = SituacaoAvisoRecepcao.Enviado;
+        WamidDoAvisoARecepcao = wamid;
+        RecepcaoAvisadaEm = agora.ToUniversalTime();
+        ProximoAvisoARecepcaoEm = null;
+    }
+
+    /// <summary>
+    /// O aviso não saiu. Volta a ser tentado com espera crescente, até acabarem as tentativas
+    /// ou se o erro não mudar tentando de novo.
+    /// </summary>
+    public void RegistrarFalhaNoAvisoARecepcao(DateTimeOffset agora, string erro, PoliticaDeTentativas politica, bool definitiva = false)
+    {
+        ArgumentNullException.ThrowIfNull(politica);
+        GarantirAvisoPendente();
+
+        TentativasDeAvisoARecepcao++;
+        UltimoErroDoAvisoARecepcao = erro.Length > TamanhoMaximoErro ? erro[..TamanhoMaximoErro] : erro;
+
+        if (definitiva || TentativasDeAvisoARecepcao >= politica.MaximoDeTentativas)
+        {
+            AvisoARecepcao = SituacaoAvisoRecepcao.Falhou;
+            ProximoAvisoARecepcaoEm = null;
+            return;
+        }
+
+        ProximoAvisoARecepcaoEm = agora.ToUniversalTime() + politica.EsperaAposTentativa(TentativasDeAvisoARecepcao);
+    }
+
+    /// <summary>A clínica não tem WhatsApp da recepção: não há para quem avisar.</summary>
+    public void RegistrarRecepcaoSemTelefone()
+    {
+        GarantirAvisoPendente();
+
+        AvisoARecepcao = SituacaoAvisoRecepcao.SemTelefone;
+        ProximoAvisoARecepcaoEm = null;
+    }
+
+    private void GarantirAvisoPendente()
+    {
+        if (AvisoARecepcao != SituacaoAvisoRecepcao.Pendente)
+        {
+            throw new InvalidOperationException($"O aviso à recepção deste handoff já está {AvisoARecepcao}.");
+        }
     }
 
     /// <summary>Marca o aviso de espera como enviado.</summary>

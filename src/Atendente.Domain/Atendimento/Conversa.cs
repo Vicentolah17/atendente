@@ -43,6 +43,9 @@ public sealed class Conversa : IPertenceAClinica
 
     public DateTimeOffset? TransferidaParaHumanoEm { get; private set; }
 
+    /// <summary>O número da clínica pelo qual o paciente escreveu por último. Vazio em conversas antigas.</summary>
+    public string? PhoneNumberId { get; private set; }
+
     public DateTimeOffset IniciadaEm { get; private set; }
 
     /// <summary>
@@ -108,6 +111,19 @@ public sealed class Conversa : IPertenceAClinica
     }
 
     public bool JanelaAberta(DateTimeOffset agora) => JanelaAbertaAte > agora;
+
+    /// <summary>
+    /// Guarda o número da clínica pelo qual o paciente escreveu por último: os avisos desta conversa
+    /// saem por ele, que é a conta do WhatsApp Business onde estão os templates aprovados.
+    /// </summary>
+    public void RegistrarNumeroDaClinica(string phoneNumberId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(phoneNumberId);
+        var limpo = phoneNumberId.Trim();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(limpo.Length, NumeroWhatsApp.TamanhoMaximoId, nameof(phoneNumberId));
+
+        PhoneNumberId = limpo;
+    }
 
     /// <summary>
     /// O agente registrou um pedido de agendamento. Um segundo pedido na mesma conversa

@@ -8,6 +8,7 @@ using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.Persistencia.Seed;
 using Atendente.Infrastructure.Persistencia.Tenancy;
+using Atendente.Infrastructure.Recepcao;
 using Atendente.Infrastructure.Uso;
 using Atendente.Infrastructure.WhatsApp;
 using Atendente.Infrastructure.WhatsApp.CloudApi;
@@ -57,6 +58,14 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<FilaOptions>, FilaOptionsValidator>();
         services.AddSingleton<ProcessadorDaFila>();
         services.AddHostedService<WorkerDaFila>();
+
+        // Os handoffs são a caixa de saída dos avisos à recepção; este worker envia os pendentes.
+        services.AddOptions<AvisosDaRecepcaoOptions>()
+            .Bind(configuration.GetSection(AvisosDaRecepcaoOptions.Secao))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AvisosDaRecepcaoOptions>, AvisosDaRecepcaoOptionsValidator>();
+        services.AddSingleton<ProcessadorDeAvisosDaRecepcao>();
+        services.AddHostedService<WorkerDeAvisosDaRecepcao>();
 
         services.AddOptions<WhatsAppOptions>()
             .Bind(configuration.GetSection(WhatsAppOptions.Secao))

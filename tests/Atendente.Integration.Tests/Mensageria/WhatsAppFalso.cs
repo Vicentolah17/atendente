@@ -25,4 +25,21 @@ internal sealed class WhatsAppFalso : IWhatsAppGateway
         Enviadas.Add((phoneNumberId, destinatario, texto, wamid));
         return Task.FromResult(wamid);
     }
+
+    public List<(string PhoneNumberId, string Destinatario, TemplateWhatsApp Template, string Wamid)> Templates { get; } = [];
+
+    public Exception? FalharTemplateCom { get; set; }
+
+    public Task<string> EnviarTemplateAsync(
+        string phoneNumberId, string destinatario, TemplateWhatsApp template, CancellationToken cancellationToken)
+    {
+        if (FalharTemplateCom is not null)
+        {
+            throw FalharTemplateCom;
+        }
+
+        var wamid = $"wamid.template-{Guid.NewGuid():N}-{Interlocked.Increment(ref _enviadas)}";
+        Templates.Add((phoneNumberId, destinatario, template, wamid));
+        return Task.FromResult(wamid);
+    }
 }
