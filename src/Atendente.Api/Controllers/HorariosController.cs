@@ -1,6 +1,5 @@
 using Atendente.Api.Autenticacao;
 using Atendente.Api.Filters;
-using Atendente.Application.Tenancy;
 using Atendente.Domain.Clinicas;
 using Atendente.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Authorization;
@@ -18,18 +17,13 @@ namespace Atendente.Api.Controllers;
 [ClinicaDaRota]
 [ErrosDeValidacaoDoDominio]
 [Route("clinicas/{" + ClinicaDaRotaAttribute.ParametroDaRota + ":guid}/horarios")]
-public sealed class HorariosController(AppDbContext contexto, ITenantContext tenant) : ControllerBase
+public sealed class HorariosController(AppDbContext contexto) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<SemanaDeAtendimento>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Obter(CancellationToken cancellationToken)
     {
-        if (!await ClinicaExisteAsync(cancellationToken))
-        {
-            return NotFound();
-        }
-
         var horarios = await contexto.HorariosFuncionamento.AsNoTracking().ToListAsync(cancellationToken);
         return Ok(Semana(horarios));
     }
@@ -41,11 +35,6 @@ public sealed class HorariosController(AppDbContext contexto, ITenantContext ten
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Substituir(SemanaDeAtendimento semana, CancellationToken cancellationToken)
     {
-        if (!await ClinicaExisteAsync(cancellationToken))
-        {
-            return NotFound();
-        }
-
         var novos = semana.Faixas
             .Select(f => HorarioFuncionamento.Criar(f.DiaDaSemana!.Value, f.Abertura!.Value, f.Fechamento!.Value))
             .ToList();
@@ -81,10 +70,4 @@ public sealed class HorariosController(AppDbContext contexto, ITenantContext ten
             .OrderBy(h => ((int)h.DiaDaSemana + 6) % 7)
             .ThenBy(h => h.Abertura)
             .Select(FaixaDeHorario.De)]);
-
-    private Task<bool> ClinicaExisteAsync(CancellationToken cancellationToken)
-    {
-        var clinicaId = tenant.ClinicaId;
-        return contexto.Clinicas.AnyAsync(c => c.Id == clinicaId, cancellationToken);
-    }
 }

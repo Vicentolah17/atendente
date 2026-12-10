@@ -412,7 +412,7 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
 - `POST /auth/login` troca e-mail e senha por um JWT assinado com HMAC-SHA256, válido por 1 hora, sem refresh. E-mail sem conta e senha errada dão a mesma resposta (401) e levam o mesmo tempo. Limite de 10 tentativas por minuto por IP.
 - O token leva o id do usuário (`sub`), o papel (`role`) e, no papel Clinica, a clínica (`clinica_id`). `GET /auth/eu` devolve esses dados.
 - Fechado por padrão: toda rota exige token, menos o webhook do WhatsApp (que tem a assinatura da Meta), `/health` e o login.
-- Rotas de dados de uma clínica ficam em `clinicas/{clinicaId}/...`. Um filtro define o tenant da requisição pela rota: o Admin acessa qualquer clínica, o usuário da clínica só a dele (outra clínica: 403). Daí em diante valem o filtro global e o interceptor, como no worker.
+- Rotas de dados de uma clínica ficam em `clinicas/{clinicaId}/...`. Um filtro define o tenant da requisição pela rota: o Admin acessa qualquer clínica, o usuário da clínica só a dele (outra clínica: 403). Clínica que não existe volta 404 no próprio filtro. Daí em diante valem o filtro global e o interceptor, como no worker.
 - O primeiro Admin é criado na subida a partir de `AdminInicial:Email` e `AdminInicial:Senha`, se ainda não existe nenhum. Os usuários das clínicas são criados pelo Admin (`POST /clinicas/{id}/usuarios`); em desenvolvimento, o seed cria um por clínica fictícia.
 - Chave de assinatura (`Autenticacao:ChaveDeAssinatura`, pelo menos 32 caracteres) validada na subida: sem ela, a Api não sobe.
 
@@ -453,6 +453,25 @@ O Admin e a própria clínica cadastram: preço e horário mudam, e quem sabe é
 - Nome de procedimento é único na clínica, sem diferença entre maiúsculas e minúsculas (409): o agente busca pelo nome.
 - Faixa de horário: `{"diaDaSemana":"Monday","abertura":"08:00:00","fechamento":"12:00:00"}`, no fuso da clínica. Dias em inglês (`Monday` a `Sunday`), como o `DayOfWeek` do .NET. A abertura vem antes do fechamento, e faixas do mesmo dia não se cruzam (encostar, como 08:00–12:00 e 12:00–18:00, pode). No máximo 50 faixas.
 - A troca da semana é uma gravação só: semana inválida volta 400 e não mexe no que estava cadastrado.
+
+#### Consultas
+
+Só leitura, para o Admin e a própria clínica. É por aqui que a recepção vê os leads, lê a conversa antes de assumir um handoff e confere os pedidos de agendamento.
+
+| Rota | Ordem | Filtro |
+|---|---|---|
+| `GET /clinicas/{id}/pacientes` | Primeiro contato, mais recente primeiro | `etapa` (`Novo`, `Qualificado`, `AgendamentoSolicitado`) |
+| `GET /clinicas/{id}/pacientes/{pacienteId}` | | |
+| `GET /clinicas/{id}/conversas` | Última mensagem do paciente, mais recente primeiro | `estado` (`Nova`, `EmAtendimento`, `AgendamentoSolicitado`, `AguardandoHumano`, `Encerrada`) |
+| `GET /clinicas/{id}/conversas/{conversaId}` | Transições da primeira para a última | |
+| `GET /clinicas/{id}/conversas/{conversaId}/mensagens` | Da primeira para a última | |
+| `GET /clinicas/{id}/solicitacoes` | Mais recente primeiro | `status` (`Pendente`, `Confirmada`, `Cancelada`) |
+| `GET /clinicas/{id}/handoffs` | Mais recente primeiro | `abertos` (`true`: ainda com a equipe; `false`: já resolvidos) |
+
+- Paginação: `?pagina=1&tamanho=20`. A página começa em 1; o tamanho vai de 1 a 100, padrão 20. Fora disso, 400.
+- A resposta traz `itens`, `numeroDaPagina`, `tamanho`, `total` e `totalDePaginas`. A ordem sempre desempata pelo id, para um item não aparecer em duas páginas.
+- Conversas, solicitações e handoffs trazem o paciente resumido (id, telefone e nome), para a lista não precisar de uma chamada por linha.
+- Paciente, conversa ou mensagem de outra clínica volta 404: o filtro global do EF Core esconde tudo que não é da clínica da rota.
 - Limite de requisições por paciente e por clínica.
 - Prompt injection: as ferramentas só leem dados do tenant atual, nenhuma ferramenta executa ação destrutiva e a resposta tem tamanho máximo.
 

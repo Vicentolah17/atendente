@@ -28,11 +28,6 @@ public sealed class UsuariosDaClinicaController(
     public async Task<IActionResult> Listar(CancellationToken cancellationToken)
     {
         var clinicaId = tenant.ClinicaId;
-        if (!await contexto.Clinicas.AnyAsync(c => c.Id == clinicaId, cancellationToken))
-        {
-            return NotFound();
-        }
-
         var usuarios = await contexto.Usuarios
             .AsNoTracking()
             .Where(u => u.ClinicaId == clinicaId)
@@ -51,11 +46,6 @@ public sealed class UsuariosDaClinicaController(
     public async Task<IActionResult> Criar(NovoUsuarioDaClinica novo, CancellationToken cancellationToken)
     {
         var clinicaId = tenant.ClinicaId;
-        if (!await contexto.Clinicas.AnyAsync(c => c.Id == clinicaId, cancellationToken))
-        {
-            return NotFound();
-        }
-
         if (Usuario.NormalizarEmail(novo.Email) is not { } email)
         {
             return ValidationProblem(new ValidationProblemDetails(new Dictionary<string, string[]> { ["email"] = ["E-mail inválido."] }));

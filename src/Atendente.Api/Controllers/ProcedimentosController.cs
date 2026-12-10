@@ -25,11 +25,6 @@ public sealed class ProcedimentosController(AppDbContext contexto, ITenantContex
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Listar(CancellationToken cancellationToken)
     {
-        if (!await ClinicaExisteAsync(cancellationToken))
-        {
-            return NotFound();
-        }
-
         // O filtro de clínica do EF Core já restringe à clínica da rota.
         var procedimentos = await contexto.Procedimentos.AsNoTracking().OrderBy(p => p.Nome).ToListAsync(cancellationToken);
         return Ok(procedimentos.Select(ProcedimentoDaClinica.De).ToList());
@@ -51,11 +46,6 @@ public sealed class ProcedimentosController(AppDbContext contexto, ITenantContex
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Criar(CadastroDoProcedimento cadastro, CancellationToken cancellationToken)
     {
-        if (!await ClinicaExisteAsync(cancellationToken))
-        {
-            return NotFound();
-        }
-
         var procedimento = Procedimento.Criar(cadastro.Nome, cadastro.Descricao, cadastro.Preco.ParaPreco(), cadastro.DuracaoEmMinutos);
         if (await NomeEmUsoAsync(procedimento.Nome, outroQue: null, cancellationToken))
         {
@@ -129,10 +119,4 @@ public sealed class ProcedimentosController(AppDbContext contexto, ITenantContex
 
     private ObjectResult NomeRepetido() =>
         Problem(statusCode: StatusCodes.Status409Conflict, title: "Já existe um procedimento com este nome nesta clínica.");
-
-    private Task<bool> ClinicaExisteAsync(CancellationToken cancellationToken)
-    {
-        var clinicaId = tenant.ClinicaId;
-        return contexto.Clinicas.AnyAsync(c => c.Id == clinicaId, cancellationToken);
-    }
 }
