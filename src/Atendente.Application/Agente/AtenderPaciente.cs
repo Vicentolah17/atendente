@@ -29,11 +29,20 @@ public sealed class AtenderPaciente(
     HistoricoDaConversa historico,
     LoopDeFerramentas loop,
     ContadorDeUso contador,
+    LimitesDeUso limites,
     TimeProvider relogio,
     ILogger<AtenderPaciente> logger) : IProcessarMensagemRecebida
 {
     /// <summary>O aviso único para quem escreve enquanto a conversa está com a equipe.</summary>
     public const string AvisoDeEspera = "Já avisamos a equipe da clínica, e logo alguém entra em contato com você.";
+
+    /// <summary>O aviso, uma vez por dia, para o paciente que passou do limite diário de mensagens.</summary>
+    public const string AvisoDeLimiteDoPaciente = "Por hoje atingimos o limite de mensagens deste atendimento. Amanhã eu sigo com você por aqui!";
+
+    /// <summary>O que o paciente recebe quando a clínica passou do limite de gasto e a equipe assume.</summary>
+    public const string AvisoDeLimiteDeGasto = "Recebemos sua mensagem! A equipe da clínica vai continuar seu atendimento por aqui em breve.";
+
+    public const string MotivoDoLimiteDeGasto = "A clínica atingiu o limite de gasto diário com a IA.";
 
     public async Task ExecutarAsync(IReadOnlyList<MensagemRecebida> mensagens, CancellationToken cancellationToken)
     {
@@ -61,6 +70,14 @@ public sealed class AtenderPaciente(
         if (conversa.Estado == EstadoConversa.AguardandoHumano)
         {
             await AvisarQueAEquipeFoiChamadaAsync(primeira, conversa, ultimaRecebida, agora, cancellationToken);
+            return;
+        }
+
+        // Antes de qualquer chamada à IA, inclusive a do resumo do histórico.
+        var limite = await limites.VerificarAsync(clinica, conversa, agora, cancellationToken);
+        if (limite != LimiteDeUso.Nenhum)
+        {
+            await ResponderNoLimiteAsync(limite, primeira, clinica, paciente, conversa, ultimaRecebida, agora, cancellationToken);
             return;
         }
 
@@ -125,6 +142,56 @@ public sealed class AtenderPaciente(
         await contador.RegistrarAsync(IncrementoDeUso.DeMensagemEnviada(CategoriaMeta.Servico), agora, CancellationToken.None);
 
         logger.LogInformation("Conversa com a equipe: paciente recebeu o aviso de espera {Wamid}", wamid);
+    }
+
+    /// <summary>
+    /// Um limite de uso foi atingido e a IA não é chamada. Paciente acima do limite dele recebe um
+    /// aviso fixo uma vez por dia e depois fica sem resposta até o dia seguinte. Clínica acima do
+    /// limite de gasto: a conversa vai para a equipe, e a recepção recebe o aviso de handoff de sempre.
+    /// </summary>
+    private async Task ResponderNoLimiteAsync(
+        LimiteDeUso limite,
+        MensagemRecebida primeira,
+        Clinica clinica,
+        Paciente paciente,
+        Conversa conversa,
+        DateTimeOffset ultimaRecebida,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken)
+    {
+        string aviso;
+        if (limite == LimiteDeUso.MensagensDoPaciente)
+        {
+            if (await limites.JaAvisouHojeAsync(clinica, conversa, AvisoDeLimiteDoPaciente, agora, cancellationToken))
+            {
+                logger.LogInformation("Paciente acima do limite diário de mensagens: gravadas sem resposta");
+                return;
+            }
+
+            aviso = AvisoDeLimiteDoPaciente;
+        }
+        else
+        {
+            // Antes do envio: mesmo que o aviso não saia, a equipe fica com a conversa.
+            if (conversa.PodeTransferirParaHumano)
+            {
+                conversa.TransferirParaHumano(MotivoDoLimiteDeGasto, agora, origem: OrigemHandoff.LimiteDeGasto);
+                await banco.SaveChangesAsync(cancellationToken);
+            }
+
+            aviso = AvisoDeLimiteDeGasto;
+        }
+
+        var texto = PromptBuilder.ComAvisoDePrivacidade(aviso, clinica, paciente);
+        var wamid = await whatsApp.EnviarTextoAsync(primeira.PhoneNumberId, primeira.Remetente, texto, cancellationToken);
+
+        var enviadaEm = Maximo(relogio.GetUtcNow(), ultimaRecebida.AddMilliseconds(1));
+        banco.Mensagens.Add(Mensagem.CriarTextoEnviado(wamid, texto, enviadaEm, conversa));
+        paciente.AceitarAvisoDePrivacidade(agora);
+        await banco.SaveChangesAsync(CancellationToken.None);
+        await contador.RegistrarAsync(IncrementoDeUso.DeMensagemEnviada(CategoriaMeta.Servico), agora, CancellationToken.None);
+
+        logger.LogWarning("Limite de uso atingido ({Limite}): paciente recebeu o aviso fixo {Wamid}", limite, wamid);
     }
 
     /// <summary>

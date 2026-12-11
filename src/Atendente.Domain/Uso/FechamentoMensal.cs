@@ -38,6 +38,8 @@ public sealed class FechamentoMensal : IPertenceAClinica
 
     public int HandoffsPorFalhaNoAtendimento { get; private set; }
 
+    public int HandoffsPorLimiteDeGasto { get; private set; }
+
     public int HandoffsDevolvidosPorTempoLimite { get; private set; }
 
     public int Respostas { get; private set; }
@@ -56,7 +58,7 @@ public sealed class FechamentoMensal : IPertenceAClinica
     public MovimentoDoMes Movimento => new(
         new LeadsDoMes(LeadsNovos, LeadsQualificados),
         new AgendamentosDoMes(AgendamentosSolicitados, AgendamentosPendentes, AgendamentosConfirmados, AgendamentosCancelados),
-        new HandoffsDoMes(Handoffs, HandoffsPeloAgente, HandoffsPorFalhaNoAtendimento, HandoffsDevolvidosPorTempoLimite),
+        new HandoffsDoMes(Handoffs, HandoffsPeloAgente, HandoffsPorFalhaNoAtendimento, HandoffsPorLimiteDeGasto, HandoffsDevolvidosPorTempoLimite),
         new TempoDeRespostaDoMes(Respostas, MediaDeRespostaEmSegundos));
 
     /// <param name="mes">Primeiro dia do mês, no fuso da clínica.</param>
@@ -82,6 +84,7 @@ public sealed class FechamentoMensal : IPertenceAClinica
             Handoffs = movimento.Handoffs.Total,
             HandoffsPeloAgente = movimento.Handoffs.PeloAgente,
             HandoffsPorFalhaNoAtendimento = movimento.Handoffs.PorFalhaNoAtendimento,
+            HandoffsPorLimiteDeGasto = movimento.Handoffs.PorLimiteDeGasto,
             HandoffsDevolvidosPorTempoLimite = movimento.Handoffs.DevolvidosPorTempoLimite,
             Respostas = movimento.TempoDeResposta.Respostas,
             MediaDeRespostaEmSegundos = movimento.TempoDeResposta.MediaEmSegundos,

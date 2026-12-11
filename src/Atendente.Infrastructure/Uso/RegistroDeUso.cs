@@ -10,6 +10,7 @@ namespace Atendente.Infrastructure.Uso;
 /// Soma ao uso do mês com um INSERT ... ON CONFLICT DO UPDATE: o Postgres cria a linha do mês na
 /// primeira vez e, nas seguintes, soma em cima do valor gravado. Dois workers somando ao mesmo
 /// tempo não perdem parcela, o que aconteceria se cada um lesse, somasse e gravasse.
+/// O custo da IA também vai para o gasto do dia, que o limite de gasto diário confere.
 /// </summary>
 internal sealed class RegistroDeUso(AppDbContext contexto, ITenantContext tenant) : IRegistroDeUso
 {
@@ -25,7 +26,8 @@ internal sealed class RegistroDeUso(AppDbContext contexto, ITenantContext tenant
 
         var clinicaId = tenant.ClinicaId;
         var clinica = await contexto.Clinicas.AsNoTracking().SingleAsync(c => c.Id == clinicaId, cancellationToken);
-        var mes = UsoMensal.MesDe(clinica.HorarioLocal(agora));
+        var horarioLocal = clinica.HorarioLocal(agora);
+        var mes = UsoMensal.MesDe(horarioLocal);
         var agoraUtc = agora.ToUniversalTime();
         var id = Guid.CreateVersion7(agoraUtc);
 
@@ -54,5 +56,19 @@ internal sealed class RegistroDeUso(AppDbContext contexto, ITenantContext tenant
                 atualizado_em = GREATEST(usos_mensais.atualizado_em, excluded.atualizado_em)
             """,
             cancellationToken);
+
+        if (incremento.CustoEstimadoIaUsd > 0)
+        {
+            var dia = GastoDiario.DiaDe(horarioLocal);
+            await contexto.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO gastos_diarios (id, clinica_id, dia, custo_estimado_ia_usd, criado_em, atualizado_em)
+                VALUES ({Guid.CreateVersion7(agoraUtc)}, {clinicaId}, {dia}, {incremento.CustoEstimadoIaUsd}, {agoraUtc}, {agoraUtc})
+                ON CONFLICT (clinica_id, dia) DO UPDATE SET
+                    custo_estimado_ia_usd = gastos_diarios.custo_estimado_ia_usd + excluded.custo_estimado_ia_usd,
+                    atualizado_em = GREATEST(gastos_diarios.atualizado_em, excluded.atualizado_em)
+                """,
+                cancellationToken);
+        }
     }
 }

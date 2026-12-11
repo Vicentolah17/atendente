@@ -488,6 +488,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                                 .HasColumnType("character varying(30)")
                                 .HasColumnName("agente_agenda");
 
+                            b1.Property<decimal?>("GastoDiarioMaximoUsd")
+                                .HasPrecision(10, 2)
+                                .HasColumnType("numeric(10,2)")
+                                .HasColumnName("agente_gasto_diario_maximo_usd");
+
                             b1.Property<string>("LinkDoAvisoDePrivacidade")
                                 .HasMaxLength(300)
                                 .HasColumnType("character varying(300)")
@@ -496,6 +501,10 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                             b1.Property<int?>("MaxTokens")
                                 .HasColumnType("integer")
                                 .HasColumnName("agente_max_tokens");
+
+                            b1.Property<int?>("MensagensPorPacientePorDia")
+                                .HasColumnType("integer")
+                                .HasColumnName("agente_mensagens_por_paciente_por_dia");
 
                             b1.Property<string>("Modelo")
                                 .HasMaxLength(60)
@@ -856,6 +865,10 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("handoffs_por_falha_no_atendimento");
 
+                    b.Property<int>("HandoffsPorLimiteDeGasto")
+                        .HasColumnType("integer")
+                        .HasColumnName("handoffs_por_limite_de_gasto");
+
                     b.Property<int>("LeadsNovos")
                         .HasColumnType("integer")
                         .HasColumnName("leads_novos");
@@ -884,6 +897,43 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasDatabaseName("ix_fechamentos_mensais_clinica_id_mes");
 
                     b.ToTable("fechamentos_mensais", (string)null);
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Uso.GastoDiario", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<Guid>("ClinicaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<decimal>("CustoEstimadoIaUsd")
+                        .HasPrecision(14, 6)
+                        .HasColumnType("numeric(14,6)")
+                        .HasColumnName("custo_estimado_ia_usd");
+
+                    b.Property<DateOnly>("Dia")
+                        .HasColumnType("date")
+                        .HasColumnName("dia");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gastos_diarios");
+
+                    b.HasIndex("ClinicaId", "Dia")
+                        .IsUnique()
+                        .HasDatabaseName("ix_gastos_diarios_clinica_id_dia");
+
+                    b.ToTable("gastos_diarios", (string)null);
                 });
 
             modelBuilder.Entity("Atendente.Domain.Uso.UsoMensal", b =>
@@ -1124,6 +1174,16 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_fechamentos_mensais_clinicas_clinica_id");
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Uso.GastoDiario", b =>
+                {
+                    b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_gastos_diarios_clinicas_clinica_id");
                 });
 
             modelBuilder.Entity("Atendente.Domain.Uso.UsoMensal", b =>

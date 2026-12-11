@@ -204,6 +204,8 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
    curl -X POST http://localhost:5052/clinicas/CLINIC_ID/usuarios -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d '{"email":"staff@example.com","senha":"A_PASSWORD"}'
    ```
 
+   The agent configuration also holds two daily limits, counted in the clinic's time zone and checked before every AI call. `mensagensPorPacientePorDia` (50 by default) caps how many messages from one patient the AI answers per day. `gastoDiarioMaximoUsd` (US$ 10 by default) caps the clinic's estimated AI spend per day; past it, conversations are handed off to the staff until the next day, so no patient is left unanswered.
+
    A clinic's monthly report (conversations, leads, appointment requests, handoffs, average response time, messages by Meta category and estimated AI cost), with the month in the clinic's time zone:
 
    ```bash
@@ -236,7 +238,7 @@ dotnet test
 | 2. Multi-tenant | Clinics, tenant isolation with filters and interceptor, isolation tests | Done |
 | 3. Brain | Claude integration, layered prompt, agent tools, history, token cost | Done |
 | 4. Handoff and scheduling | Appointment requests, human handoff, front desk notification | Done |
-| 5. Admin and LGPD | JWT admin API, monthly report, data retention and deletion | In progress |
+| 5. Admin and LGPD | JWT admin API, monthly report, data retention and deletion, usage limits | In progress |
 | 6. Production | Docker image, deploy, backups, operational alerts | Planned |
 
 ## Documentation

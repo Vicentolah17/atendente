@@ -9,7 +9,7 @@ public class FechamentoMensalTests
     private static readonly MovimentoDoMes Movimento = new(
         new LeadsDoMes(10, 4),
         new AgendamentosDoMes(3, 1, 2, 0),
-        new HandoffsDoMes(2, 1, 1, 1),
+        new HandoffsDoMes(3, 1, 1, 1, 1),
         new TempoDeRespostaDoMes(25, 7.4));
 
     [Fact]

@@ -161,6 +161,17 @@ Como a contagem funciona (`UsoMensal`, `ContadorDeUso` e o registro de uso):
 - O custo da Meta não é estimado aqui: as mensagens por categoria ficam guardadas para o cálculo com a tabela da Meta.
 - O uso é gravado depois do envio ao paciente. Se o envio falhar, o grupo volta para a fila e nada foi contado. Uma falha ao gravar o uso só vai para o log: não derruba o atendimento nem faz a resposta ser enviada de novo.
 
+#### Limites de uso
+
+Dois limites por dia, os dois no fuso da clínica, conferidos depois de gravar as mensagens recebidas e antes de qualquer chamada à IA (inclusive a do resumo do histórico). Cada clínica ajusta os dois na configuração do agente (`PUT /clinicas/{id}/agente`); vazio, vale o padrão.
+
+- **Mensagens por paciente** (padrão 50, de 1 a 1000): conta as mensagens recebidas do paciente desde a meia-noite. Passou do limite, o paciente recebe uma vez por dia um aviso fixo, sem IA, de que o atendimento segue no dia seguinte. As mensagens seguintes ficam gravadas, sem resposta e sem handoff. Barra abuso e loops de um número só.
+- **Gasto da clínica com a IA** (padrão US$ 10, até US$ 10.000, em centavos): o custo estimado da IA também é somado por dia, em `GastoDiario`, junto com o uso mensal e do mesmo jeito (`INSERT ... ON CONFLICT DO UPDATE`). Chegou ao limite, a IA para de ser chamada até o dia seguinte: cada conversa que recebe mensagem vai para a equipe (handoff com origem limite de gasto), o paciente recebe um aviso fixo de que a equipe vai continuar e a recepção recebe o aviso de handoff de sempre. Ninguém fica sem resposta.
+- O limite do paciente vem primeiro: quem já passou do dele não vai para a equipe só porque a clínica também passou do dela.
+- O gasto é conferido antes de cada atendimento, não durante: o atendimento que já tinha começado termina, e o gasto do dia pode passar um pouco do limite.
+- Os avisos fixos levam o aviso de privacidade quando é o primeiro contato do paciente, como a mensagem de falha.
+- A Meta não entra no limite de gasto: o custo dela não é estimado aqui (veja acima).
+
 ## 6. Modelo de domínio
 
 | Entidade | Campos principais |
@@ -172,7 +183,8 @@ Como a contagem funciona (`UsoMensal`, `ContadorDeUso` e o registro de uso):
 | `Conversa` | Paciente, estado, janela de 24h aberta até, resumo da conversa e até qual mensagem ele cobre, transferida para humano em. |
 | `Mensagem` | Conversa, direção (entrada ou saída), tipo, conteúdo, `wamid` (id da Meta), status de entrega, tokens usados, criada em. |
 | `SolicitacaoAgendamento` | Paciente, conversa, procedimento, preferência de data e período, observação, status (Pendente, Confirmada, Cancelada). |
-| `Handoff` | Conversa, paciente, origem (agente ou falha no atendimento), motivo, resumo para a recepção, criado em, resolvido em e por quê (recepção encerrou, tempo limite ou inatividade), aviso de espera enviado em. Aviso à recepção: situação (pendente, enviado, falhou, sem telefone, cancelado), tentativas, próxima tentativa, wamid e último erro. |
+| `Handoff` | Conversa, paciente, origem (agente, falha no atendimento ou limite de gasto), motivo, resumo para a recepção, criado em, resolvido em e por quê (recepção encerrou, tempo limite ou inatividade), aviso de espera enviado em. Aviso à recepção: situação (pendente, enviado, falhou, sem telefone, cancelado), tentativas, próxima tentativa, wamid e último erro. |
+| `GastoDiario` | Clínica, dia (no fuso da clínica) e o custo estimado da IA em dólares naquele dia. Conferido pelo limite de gasto diário. |
 | `UsoMensal` | Clínica, mês (no fuso da clínica), conversas, mensagens recebidas, mensagens enviadas por categoria da Meta, tokens de entrada, saída e cache, custo estimado da IA em dólares. |
 | `FechamentoMensal` | Clínica, mês e os números do mês que dependem de pacientes: leads, agendamentos por status, handoffs e tempo de resposta. Gravado antes de apagar pacientes, sem dado pessoal. |
 | `MensagemEntrada` (fila) | Payload bruto, `wamid`, `ClinicaId`, remetente (`wa_id`), status (Pendente, Processando, Processada, Falhou), tentativas, próximo processamento. |
@@ -235,11 +247,12 @@ A tabela fica no código em `MaquinaDeEstadosDaConversa`. A `Conversa` só muda 
 4. A API grava em `MensagemEntrada` com status Pendente e responde 200.
 5. O worker pega a mensagem e define o tenant.
 6. Agrupamento: espera alguns segundos por mensagens seguidas do mesmo paciente e responde a todas de uma vez.
-7. Carrega conversa, últimas mensagens, resumo e configuração da clínica.
-8. Chama a IA com o prompt montado e as ferramentas.
-9. Executa as ferramentas pedidas pela IA, devolve o resultado e repete até a resposta final, com limite de iterações.
-10. Envia a resposta pela Cloud API e grava a mensagem de saída com tokens usados.
-11. Webhooks de status (enviada, entregue, lida, falhou) atualizam a mensagem.
+7. Confere os limites de uso do dia (seção 5). Passou de algum, responde com um aviso fixo e não chama a IA.
+8. Carrega conversa, últimas mensagens, resumo e configuração da clínica.
+9. Chama a IA com o prompt montado e as ferramentas.
+10. Executa as ferramentas pedidas pela IA, devolve o resultado e repete até a resposta final, com limite de iterações.
+11. Envia a resposta pela Cloud API e grava a mensagem de saída com tokens usados.
+12. Webhooks de status (enviada, entregue, lida, falhou) atualizam a mensagem.
 
 ### Agrupamento
 
@@ -447,7 +460,7 @@ Ficam o uso mensal e os fechamentos dos meses, que são só números. O log regi
 | `POST /clinicas` | Admin | Cria a clínica, ativa. Nome e nicho obrigatórios; fuso vazio vira `America/Araguaina`. |
 | `GET /clinicas/{id}` | Admin e a própria clínica | Cadastro completo, configuração do agente e números (sem token). |
 | `PUT /clinicas/{id}` | Admin | Troca o cadastro inteiro: nome, nicho, fuso, endereço, convênios e telefone da recepção. O que vier vazio fica vazio. |
-| `PUT /clinicas/{id}/agente` | Admin | Configuração do agente: nome, tom, regras extras, modelo, limite de tokens, link do aviso de privacidade e agenda. |
+| `PUT /clinicas/{id}/agente` | Admin | Configuração do agente: nome, tom, regras extras, modelo, limite de tokens, link do aviso de privacidade, agenda e limites de uso (mensagens por paciente e gasto com a IA por dia). |
 | `POST /clinicas/{id}/suspender` e `/reativar` | Admin | Clínica suspensa não é atendida: o webhook ignora as mensagens dela. |
 | `PUT /clinicas/{id}/retencao` | Admin | Prazo de retenção dos dados dos pacientes, de 1 a 120 meses (veja a seção 10). |
 | `POST /clinicas/{id}/numeros-whatsapp` | Admin | Liga um número do WhatsApp Business com o token da Cloud API, guardado criptografado. Número já ligado a uma clínica: 409. |
@@ -497,7 +510,7 @@ Só leitura, para o Admin e a própria clínica. É por aqui que a recepção v�
 - A resposta traz `itens`, `numeroDaPagina`, `tamanho`, `total` e `totalDePaginas`. A ordem sempre desempata pelo id, para um item não aparecer em duas páginas.
 - Conversas, solicitações e handoffs trazem o paciente resumido (id, telefone e nome), para a lista não precisar de uma chamada por linha.
 - Paciente, conversa ou mensagem de outra clínica volta 404: o filtro global do EF Core esconde tudo que não é da clínica da rota.
-- Limite de requisições por paciente e por clínica.
+- Limites diários de mensagens por paciente e de gasto com a IA por clínica (seção 5, Limites de uso).
 - Prompt injection: as ferramentas só leem dados do tenant atual, nenhuma ferramenta executa ação destrutiva e a resposta tem tamanho máximo.
 
 ## 11. Observabilidade e relatórios
@@ -518,7 +531,7 @@ Só leitura, para o Admin e a própria clínica. É por aqui que a recepção v�
 - **Conversas, mensagens e IA** vêm do uso mensal (`usos_mensais`), somado durante o atendimento: conversas iniciadas, mensagens recebidas, enviadas por categoria da Meta (serviço, utilidade, marketing), tokens e custo estimado da IA em dólares.
 - **Leads:** pacientes com o primeiro contato no mês; qualificados são os que já saíram da etapa Novo.
 - **Agendamentos:** pedidos feitos no mês, separados pelo status atual.
-- **Handoffs:** abertos no mês, pela origem (agente ou falha no atendimento), e quantos voltaram ao agente porque ninguém da equipe assumiu no tempo limite.
+- **Handoffs:** abertos no mês, pela origem (agente, falha no atendimento ou limite de gasto), e quantos voltaram ao agente porque ninguém da equipe assumiu no tempo limite.
 - **Tempo de resposta:** média entre a última mensagem do paciente e a mensagem enviada logo depois, na mesma conversa, contando as respostas enviadas no mês. Mensagem que ficou sem resposta, como as escritas enquanto a conversa estava com a equipe, não entra.
 - Ano de 2000 a 9999 e mês de 1 a 12; fora disso, 400 com o campo.
 

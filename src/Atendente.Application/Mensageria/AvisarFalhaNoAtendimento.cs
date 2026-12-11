@@ -47,10 +47,8 @@ public sealed class AvisarFalhaNoAtendimento(
             logger.LogWarning("Conversa transferida para a equipe depois de falha no atendimento");
         }
 
-        // Sem paciente gravado, não há como saber se ele já recebeu o aviso: vai de novo.
-        var texto = paciente is { AceitouAvisoDePrivacidade: true }
-            ? Texto
-            : $"{Texto}\n\n{PromptBuilder.AvisoDePrivacidade(await banco.CarregarClinicaAtualAsync(CancellationToken.None))}";
+        var clinica = await banco.CarregarClinicaAtualAsync(CancellationToken.None);
+        var texto = PromptBuilder.ComAvisoDePrivacidade(Texto, clinica, paciente);
 
         var wamid = await whatsApp.EnviarTextoAsync(primeira.PhoneNumberId, primeira.Remetente, texto, cancellationToken);
 

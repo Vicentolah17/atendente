@@ -125,6 +125,8 @@ public class CadastroDeClinicasTests(ApiComPostgresFactory postgres)
             maxTokens = 800,
             linkDoAvisoDePrivacidade = "https://clinica-ficticia.example/privacidade",
             agenda = "Solicitacao",
+            mensagensPorPacientePorDia = 30,
+            gastoDiarioMaximoUsd = 4.5m,
         }, Cancelamento);
 
         Assert.Equal(HttpStatusCode.OK, resposta.StatusCode);
@@ -134,12 +136,19 @@ public class CadastroDeClinicasTests(ApiComPostgresFactory postgres)
         Assert.Equal(800, agente.GetProperty("maxTokens").GetInt32());
         Assert.Equal("Solicitacao", agente.GetProperty("agenda").GetString());
         Assert.Equal(JsonValueKind.Null, agente.GetProperty("modelo").ValueKind);
+        Assert.Equal(30, agente.GetProperty("mensagensPorPacientePorDia").GetInt32());
+        Assert.Equal(4.5m, agente.GetProperty("gastoDiarioMaximoUsd").GetDecimal());
     }
 
     [Theory]
     [InlineData("""{"linkDoAvisoDePrivacidade":"http://clinica-ficticia.example/privacidade"}""")]
     [InlineData("""{"agenda":"Outra"}""")]
     [InlineData("""{"maxTokens":0}""")]
+    [InlineData("""{"mensagensPorPacientePorDia":0}""")]
+    [InlineData("""{"mensagensPorPacientePorDia":1001}""")]
+    [InlineData("""{"gastoDiarioMaximoUsd":0}""")]
+    [InlineData("""{"gastoDiarioMaximoUsd":10000.01}""")]
+    [InlineData("""{"gastoDiarioMaximoUsd":1.005}""")]
     public async Task ConfigurarAgente_DadoInvalido_Devolve400(string corpo)
     {
         using var admin = await ClientesAutenticados.AdminAsync(postgres);

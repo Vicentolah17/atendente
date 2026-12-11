@@ -13,7 +13,10 @@ public sealed record CadastroDaClinica(
     [MaxLength(Clinica.TamanhoMaximoConvenios)] string? Convenios,
     [MaxLength(20)] string? TelefoneDaRecepcao);
 
-/// <summary>Como o agente da clínica se comporta. O que vier vazio segue o padrão da plataforma.</summary>
+/// <summary>
+/// Como o agente da clínica se comporta. O que vier vazio segue o padrão da plataforma, inclusive os
+/// limites: 50 mensagens por paciente por dia e o gasto diário padrão com a IA, em dólares.
+/// </summary>
 public sealed record AgenteDaClinica(
     [MaxLength(ConfiguracaoAgente.TamanhoMaximoNome)] string? NomeDoAgente,
     [MaxLength(ConfiguracaoAgente.TamanhoMaximoTom)] string? Tom,
@@ -21,13 +24,24 @@ public sealed record AgenteDaClinica(
     [MaxLength(ConfiguracaoAgente.TamanhoMaximoModelo)] string? Modelo,
     [Range(1, ConfiguracaoAgente.MaxTokensPermitido)] int? MaxTokens,
     [MaxLength(ConfiguracaoAgente.TamanhoMaximoLink)] string? LinkDoAvisoDePrivacidade,
-    TipoAgenda? Agenda)
+    TipoAgenda? Agenda,
+    [Range(1, ConfiguracaoAgente.MensagensPorPacientePorDiaMaximo)] int? MensagensPorPacientePorDia,
+    decimal? GastoDiarioMaximoUsd)
 {
-    public static AgenteDaClinica De(ConfiguracaoAgente agente) =>
-        new(agente.NomeDoAgente, agente.Tom, agente.RegrasExtras, agente.Modelo, agente.MaxTokens, agente.LinkDoAvisoDePrivacidade, agente.Agenda);
+    public static AgenteDaClinica De(ConfiguracaoAgente agente) => new(
+        agente.NomeDoAgente,
+        agente.Tom,
+        agente.RegrasExtras,
+        agente.Modelo,
+        agente.MaxTokens,
+        agente.LinkDoAvisoDePrivacidade,
+        agente.Agenda,
+        agente.MensagensPorPacientePorDia,
+        agente.GastoDiarioMaximoUsd);
 
-    public ConfiguracaoAgente ParaConfiguracao() =>
-        ConfiguracaoAgente.Criar(NomeDoAgente, Tom, RegrasExtras, Modelo, MaxTokens, LinkDoAvisoDePrivacidade, Agenda);
+    /// <exception cref="ArgumentException">Algum valor fora do que o domínio aceita, como gasto com mais de dois decimais.</exception>
+    public ConfiguracaoAgente ParaConfiguracao() => ConfiguracaoAgente.Criar(
+        NomeDoAgente, Tom, RegrasExtras, Modelo, MaxTokens, LinkDoAvisoDePrivacidade, Agenda, MensagensPorPacientePorDia, GastoDiarioMaximoUsd);
 }
 
 /// <summary>Um número do WhatsApp Business da clínica. O token nunca sai da Api.</summary>

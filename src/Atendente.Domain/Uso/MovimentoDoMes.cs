@@ -17,8 +17,9 @@ public sealed record LeadsDoMes(int Novos, int Qualificados);
 /// <summary>Pedidos de agendamento feitos no mês, pelo status de quando foram contados.</summary>
 public sealed record AgendamentosDoMes(int Solicitados, int Pendentes, int Confirmados, int Cancelados);
 
+/// <param name="PorLimiteDeGasto">A clínica passou do limite de gasto diário e a equipe assumiu.</param>
 /// <param name="DevolvidosPorTempoLimite">Ninguém da equipe assumiu a tempo e a conversa voltou ao agente.</param>
-public sealed record HandoffsDoMes(int Total, int PeloAgente, int PorFalhaNoAtendimento, int DevolvidosPorTempoLimite);
+public sealed record HandoffsDoMes(int Total, int PeloAgente, int PorFalhaNoAtendimento, int PorLimiteDeGasto, int DevolvidosPorTempoLimite);
 
 /// <param name="Respostas">Quantas respostas entraram na média.</param>
 /// <param name="MediaEmSegundos">Vazio quando não houve resposta no mês.</param>

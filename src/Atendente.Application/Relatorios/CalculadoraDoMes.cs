@@ -60,6 +60,7 @@ public sealed class CalculadoraDoMes(IAppDbContext banco)
             handoffs.Sum(h => h.Quantidade),
             handoffs.Where(h => h.Origem == OrigemHandoff.Agente).Sum(h => h.Quantidade),
             handoffs.Where(h => h.Origem == OrigemHandoff.FalhaNoAtendimento).Sum(h => h.Quantidade),
+            handoffs.Where(h => h.Origem == OrigemHandoff.LimiteDeGasto).Sum(h => h.Quantidade),
             handoffs.Where(h => h.ResolvidoPor == MotivoTransicao.TempoLimiteDoHandoff).Sum(h => h.Quantidade));
     }
 

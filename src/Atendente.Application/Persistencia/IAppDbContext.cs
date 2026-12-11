@@ -24,6 +24,8 @@ public interface IAppDbContext
 
     DbSet<FechamentoMensal> FechamentosMensais { get; }
 
+    DbSet<GastoDiario> GastosDiarios { get; }
+
     DbSet<Paciente> Pacientes { get; }
 
     DbSet<Conversa> Conversas { get; }

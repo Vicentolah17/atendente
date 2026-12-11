@@ -33,6 +33,8 @@ internal sealed class ClinicaConfiguration : IEntityTypeConfiguration<Clinica>
             agente.Property(a => a.MaxTokens).HasColumnName("agente_max_tokens");
             agente.Property(a => a.LinkDoAvisoDePrivacidade).HasColumnName("agente_link_aviso_privacidade").HasMaxLength(ConfiguracaoAgente.TamanhoMaximoLink);
             agente.Property(a => a.Agenda).HasColumnName("agente_agenda").HasConversion<string>().HasMaxLength(30);
+            agente.Property(a => a.MensagensPorPacientePorDia).HasColumnName("agente_mensagens_por_paciente_por_dia");
+            agente.Property(a => a.GastoDiarioMaximoUsd).HasColumnName("agente_gasto_diario_maximo_usd").HasPrecision(10, 2);
         });
 
         builder.HasMany(c => c.NumerosWhatsApp)

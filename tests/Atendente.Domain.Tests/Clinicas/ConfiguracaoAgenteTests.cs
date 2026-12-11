@@ -114,4 +114,54 @@ public class ConfiguracaoAgenteTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => ConfiguracaoAgente.Criar(agenda: (TipoAgenda)99));
     }
+
+    [Fact]
+    public void Padrao_SemLimitesConfigurados_Usa50MensagensE10DolaresPorDia()
+    {
+        Assert.Null(ConfiguracaoAgente.Padrao.MensagensPorPacientePorDia);
+        Assert.Null(ConfiguracaoAgente.Padrao.GastoDiarioMaximoUsd);
+        Assert.Equal(50, ConfiguracaoAgente.Padrao.MensagensPorPacientePorDiaEmUso);
+        Assert.Equal(10m, ConfiguracaoAgente.Padrao.GastoDiarioMaximoEmUsoUsd);
+    }
+
+    [Fact]
+    public void Criar_LimitesInformados_SaoOsQueValem()
+    {
+        var configuracao = ConfiguracaoAgente.Criar(mensagensPorPacientePorDia: 20, gastoDiarioMaximoUsd: 2.5m);
+
+        Assert.Equal(20, configuracao.MensagensPorPacientePorDiaEmUso);
+        Assert.Equal(2.5m, configuracao.GastoDiarioMaximoEmUsoUsd);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(ConfiguracaoAgente.MensagensPorPacientePorDiaMaximo + 1)]
+    public void Criar_MensagensPorDiaForaDoLimite_LancaArgumentOutOfRangeException(int mensagens)
+    {
+        var erro = Assert.Throws<ArgumentOutOfRangeException>(() => ConfiguracaoAgente.Criar(mensagensPorPacientePorDia: mensagens));
+
+        Assert.Equal("mensagensPorPacientePorDia", erro.ParamName);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("10000.01")]
+    public void Criar_GastoDiarioForaDoLimite_LancaArgumentOutOfRangeException(string gasto)
+    {
+        var valor = decimal.Parse(gasto, System.Globalization.CultureInfo.InvariantCulture);
+
+        var erro = Assert.Throws<ArgumentOutOfRangeException>(() => ConfiguracaoAgente.Criar(gastoDiarioMaximoUsd: valor));
+
+        Assert.Equal("gastoDiarioMaximoUsd", erro.ParamName);
+    }
+
+    [Fact]
+    public void Criar_GastoDiarioComMaisDeDuasCasas_LancaArgumentException()
+    {
+        var erro = Assert.Throws<ArgumentException>(() => ConfiguracaoAgente.Criar(gastoDiarioMaximoUsd: 1.005m));
+
+        Assert.Equal("gastoDiarioMaximoUsd", erro.ParamName);
+    }
 }

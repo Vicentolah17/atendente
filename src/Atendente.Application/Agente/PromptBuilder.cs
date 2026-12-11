@@ -99,6 +99,13 @@ public sealed class PromptBuilder
         prompt.Append("</contexto_da_conversa>");
     }
 
+    /// <summary>
+    /// Uma mensagem fixa, sem IA, com o aviso de privacidade no fim quando o paciente ainda não o
+    /// recebeu. Sem paciente gravado, não há como saber: o aviso vai junto.
+    /// </summary>
+    internal static string ComAvisoDePrivacidade(string texto, Clinica clinica, Paciente? paciente) =>
+        paciente is { AceitouAvisoDePrivacidade: true } ? texto : $"{texto}\n\n{AvisoDePrivacidade(clinica)}";
+
     /// <summary>O texto exato do aviso, que também é conferido na resposta antes de enviar.</summary>
     internal static string AvisoDePrivacidade(Clinica clinica)
     {

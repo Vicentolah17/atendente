@@ -51,6 +51,7 @@ public class RelatorioMensalTests(ApiComPostgresFactory postgres)
         Assert.Equal(2, handoffs.GetProperty("total").GetInt32());
         Assert.Equal(1, handoffs.GetProperty("peloAgente").GetInt32());
         Assert.Equal(1, handoffs.GetProperty("porFalhaNoAtendimento").GetInt32());
+        Assert.Equal(0, handoffs.GetProperty("porLimiteDeGasto").GetInt32());
         Assert.Equal(1, handoffs.GetProperty("devolvidosPorTempoLimite").GetInt32());
 
         // Esperas de 8 s, 4 s e 14 s: a de 14 s responde a uma mensagem de outubro, enviada já em novembro.

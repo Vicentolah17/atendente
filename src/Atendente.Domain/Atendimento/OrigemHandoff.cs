@@ -8,4 +8,7 @@ public enum OrigemHandoff
 
     /// <summary>O agente não conseguiu responder (falha técnica) e a equipe assume.</summary>
     FalhaNoAtendimento,
+
+    /// <summary>A clínica passou do limite de gasto diário com a IA: a equipe atende até o dia seguinte.</summary>
+    LimiteDeGasto,
 }

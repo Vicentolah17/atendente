@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<LoopDeFerramentas>();
         services.AddScoped<HistoricoDaConversa>();
         services.AddScoped<ContadorDeUso>();
+        services.AddScoped<LimitesDeUso>();
 
         // Um por escopo: requisição ou mensagem do worker.
         services.AddScoped<ITenantContext, TenantContext>();

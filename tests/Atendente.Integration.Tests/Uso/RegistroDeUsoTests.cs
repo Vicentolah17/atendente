@@ -82,6 +82,33 @@ public class RegistroDeUsoTests(ApiComPostgresFactory postgres)
     }
 
     [Fact]
+    public async Task SomarAsync_CustoDaIa_SomaNoGastoDoDiaDaClinica()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await Somar(fila, IncrementoDeUso.DaIa(1_000, 100, 0, 0, 0.25m));
+        await Somar(fila, IncrementoDeUso.DaIa(1_000, 100, 0, 0, 0.5m), Agora.AddHours(2));
+        // 10/12 às 02:00 em UTC ainda é 09/12 às 23:00 em Palmas.
+        await Somar(fila, IncrementoDeUso.DaIa(1_000, 100, 0, 0, 0.125m), new DateTimeOffset(2026, 12, 10, 2, 0, 0, TimeSpan.Zero));
+        await Somar(fila, IncrementoDeUso.DaIa(1_000, 100, 0, 0, 1m), new DateTimeOffset(2026, 12, 10, 3, 0, 0, TimeSpan.Zero));
+
+        var gastos = await Gastos(fila);
+        Assert.Equal(
+            [(new DateOnly(2026, 12, 9), 0.875m), (new DateOnly(2026, 12, 10), 1m)],
+            gastos.OrderBy(g => g.Dia).Select(g => (g.Dia, g.CustoEstimadoIaUsd)));
+    }
+
+    [Fact]
+    public async Task SomarAsync_SemCustoDaIa_NaoCriaGastoDoDia()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+
+        await Somar(fila, IncrementoDeUso.DeMensagensRecebidas(3) + IncrementoDeUso.DaIa(1_000, 100, 0, 0, 0m));
+
+        Assert.Empty(await Gastos(fila));
+    }
+
+    [Fact]
     public async Task SomarAsync_DuasClinicas_CadaUmaVeSoOProprioUso()
     {
         var fila = await FilaDeTeste.CriarAsync(postgres);
@@ -165,6 +192,12 @@ public class RegistroDeUsoTests(ApiComPostgresFactory postgres)
     {
         await using var escopo = fila.CriarEscopoDaClinica(clinicaId);
         await escopo.ServiceProvider.GetRequiredService<IRegistroDeUso>().SomarAsync(incremento, quando ?? Agora, Cancelamento);
+    }
+
+    private static async Task<List<GastoDiario>> Gastos(FilaDeTeste fila)
+    {
+        await using var escopo = fila.CriarEscopoDaClinica();
+        return await escopo.ServiceProvider.GetRequiredService<IAppDbContext>().GastosDiarios.AsNoTracking().ToListAsync(Cancelamento);
     }
 
     private static async Task<List<UsoMensal>> Usos(FilaDeTeste fila, Guid? clinicaId = null)
