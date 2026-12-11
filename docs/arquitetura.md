@@ -165,7 +165,7 @@ Como a contagem funciona (`UsoMensal`, `ContadorDeUso` e o registro de uso):
 
 | Entidade | Campos principais |
 |---|---|
-| `Clinica` (tenant) | Nome, nicho, status, fuso horário, endereço, convênios. `NumeroWhatsApp` (`phone_number_id`, `waba_id`, token criptografado). `TelefoneDaRecepcao` (destino do aviso de handoff; vazio, sem aviso). `ConfiguracaoAgente` (nome do agente, tom, regras extras, modelo de IA, limites). |
+| `Clinica` (tenant) | Nome, nicho, status, fuso horário, endereço, convênios. `NumeroWhatsApp` (`phone_number_id`, `waba_id`, token criptografado). `TelefoneDaRecepcao` (destino do aviso de handoff; vazio, sem aviso). `ConfiguracaoAgente` (nome do agente, tom, regras extras, modelo de IA, limites). Prazo de retenção dos dados dos pacientes, em meses (padrão 12). |
 | `Procedimento` | Nome, descrição, tipo de preço (fixo, a partir de, sob avaliação), valor, duração, ativo. |
 | `HorarioFuncionamento` | Dia da semana, abertura, fechamento. |
 | `Paciente` | Telefone (`wa_id`), nome, origem do contato, data do primeiro contato, aceite do aviso de privacidade, etapa do funil, interesse, urgência (baixa, média, alta). |
@@ -174,6 +174,7 @@ Como a contagem funciona (`UsoMensal`, `ContadorDeUso` e o registro de uso):
 | `SolicitacaoAgendamento` | Paciente, conversa, procedimento, preferência de data e período, observação, status (Pendente, Confirmada, Cancelada). |
 | `Handoff` | Conversa, paciente, origem (agente ou falha no atendimento), motivo, resumo para a recepção, criado em, resolvido em e por quê (recepção encerrou, tempo limite ou inatividade), aviso de espera enviado em. Aviso à recepção: situação (pendente, enviado, falhou, sem telefone, cancelado), tentativas, próxima tentativa, wamid e último erro. |
 | `UsoMensal` | Clínica, mês (no fuso da clínica), conversas, mensagens recebidas, mensagens enviadas por categoria da Meta, tokens de entrada, saída e cache, custo estimado da IA em dólares. |
+| `FechamentoMensal` | Clínica, mês e os números do mês que dependem de pacientes: leads, agendamentos por status, handoffs e tempo de resposta. Gravado antes de apagar pacientes, sem dado pessoal. |
 | `MensagemEntrada` (fila) | Payload bruto, `wamid`, `ClinicaId`, remetente (`wa_id`), status (Pendente, Processando, Processada, Falhou), tentativas, próximo processamento. |
 
 ## 7. Máquina de estados da conversa
@@ -395,8 +396,30 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
 - Aviso de privacidade com link na primeira interação.
 - Coletar só o necessário para o atendimento.
 - Dado de saúde citado pelo paciente é tratado como dado sensível: não vai para log e é guardado só na conversa.
-- Retenção configurável por clínica, com exclusão automática das mensagens antigas.
+- Retenção configurável por clínica, com exclusão automática dos pacientes sem mensagem há mais que o prazo.
 - Endpoint de exclusão de dados de um paciente.
+
+### Aviso de privacidade
+
+- Vai na primeira mensagem que o paciente recebe: na resposta do agente (acrescentado se a IA não o incluiu) ou na mensagem fixa de falha, se a IA falhar logo no primeiro contato.
+- Diz que os dados servem só ao atendimento da clínica, conforme a LGPD, que a exclusão pode ser pedida pela própria conversa e, quando a clínica configurou, traz o link da política de privacidade.
+- O agente não apaga nada. Se o paciente pedir a exclusão, ele transfere a conversa para a equipe, que faz o pedido pela API.
+
+### Exclusão de dados
+
+`DELETE /clinicas/{id}/pacientes/{pacienteId}`, para o Admin e a própria clínica, e a rotina de retenção usam o mesmo caso de uso, `ExcluirDadosDoPaciente`:
+
+1. Fecha os meses já terminados da clínica que ainda não têm `FechamentoMensal`, para o relatório deles não mudar.
+2. Apaga da fila as mensagens brutas do paciente que já foram processadas ou falharam. As que ainda vão ser processadas ficam: o paciente escreveu de novo e vai ser atendido, como paciente novo.
+3. Apaga de vez, numa gravação só: mensagens, pedidos de agendamento, handoffs, mudanças de estado e conversa, e o cadastro do paciente.
+
+Ficam o uso mensal e os fechamentos dos meses, que são só números. O log registra o id do paciente e as quantidades, nunca o telefone. Se o paciente escrever durante a exclusão, a gravação é recusada (409 na API) e nada do cadastro e da conversa é apagado.
+
+### Retenção
+
+- Cada clínica tem o seu prazo, de 1 a 120 meses, padrão 12 (`PUT /clinicas/{id}/retencao`, Admin).
+- O prazo conta da última mensagem do paciente; sem conversa, do primeiro contato. Um paciente que volta a escrever recomeça a contagem.
+- A rotina de retenção roda junto com a Api, de hora em hora (seção `Retencao` do appsettings: `IntervaloDeVerificacao` e `TamanhoDoLote`, ambos opcionais), e apaga cada paciente vencido no escopo da clínica dele.
 - Tokens e segredos criptografados. Banco com acesso restrito e backup diário.
 - Revisar os termos de uso de dados do provedor de IA antes da primeira clínica real.
 
@@ -426,6 +449,7 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
 | `PUT /clinicas/{id}` | Admin | Troca o cadastro inteiro: nome, nicho, fuso, endereço, convênios e telefone da recepção. O que vier vazio fica vazio. |
 | `PUT /clinicas/{id}/agente` | Admin | Configuração do agente: nome, tom, regras extras, modelo, limite de tokens, link do aviso de privacidade e agenda. |
 | `POST /clinicas/{id}/suspender` e `/reativar` | Admin | Clínica suspensa não é atendida: o webhook ignora as mensagens dela. |
+| `PUT /clinicas/{id}/retencao` | Admin | Prazo de retenção dos dados dos pacientes, de 1 a 120 meses (veja a seção 10). |
 | `POST /clinicas/{id}/numeros-whatsapp` | Admin | Liga um número do WhatsApp Business com o token da Cloud API, guardado criptografado. Número já ligado a uma clínica: 409. |
 | `PUT /clinicas/{id}/numeros-whatsapp/{phoneNumberId}/token` | Admin | Troca o token do número. |
 | `GET` e `POST /clinicas/{id}/usuarios` | Admin | Lista e cria usuários do papel Clinica. E-mail já usado: 409. |
@@ -462,6 +486,7 @@ Só leitura, para o Admin e a própria clínica. É por aqui que a recepção v�
 |---|---|---|
 | `GET /clinicas/{id}/pacientes` | Primeiro contato, mais recente primeiro | `etapa` (`Novo`, `Qualificado`, `AgendamentoSolicitado`) |
 | `GET /clinicas/{id}/pacientes/{pacienteId}` | | |
+| `DELETE /clinicas/{id}/pacientes/{pacienteId}` | Apaga os dados do paciente (seção 10) | |
 | `GET /clinicas/{id}/conversas` | Última mensagem do paciente, mais recente primeiro | `estado` (`Nova`, `EmAtendimento`, `AgendamentoSolicitado`, `AguardandoHumano`, `Encerrada`) |
 | `GET /clinicas/{id}/conversas/{conversaId}` | Transições da primeira para a última | |
 | `GET /clinicas/{id}/conversas/{conversaId}/mensagens` | Da primeira para a última | |
@@ -484,7 +509,10 @@ Só leitura, para o Admin e a própria clínica. É por aqui que a recepção v�
 
 #### Relatório mensal
 
-`GET /clinicas/{id}/relatorios-mensais/{ano}/{mes}`, para o Admin e a própria clínica. O caso de uso `GerarRelatorioMensal` calcula a cada pedido, sem guardar nada; o mês corrente vem com os números até o momento.
+`GET /clinicas/{id}/relatorios-mensais/{ano}/{mes}`, para o Admin e a própria clínica. O caso de uso `GerarRelatorioMensal` calcula a cada pedido; o mês corrente vem com os números até o momento.
+
+- Mês já fechado (veja Exclusão de dados, na seção 10): leads, agendamentos, handoffs e tempo de resposta vêm do `FechamentoMensal`, como estavam ao fechar, e a resposta traz `fechadoEm`. Os status dos agendamentos ficam os daquele momento.
+- Mês ainda não fechado: esses números são contados nos registros, e `fechadoEm` vem vazio.
 
 - O mês é o do fuso da clínica. A resposta traz `inicio` e `fim` em UTC: em Palmas, novembro vai de 01/11 03:00 a 01/12 03:00. Onde o horário de verão começa à meia-noite, o dia começa no primeiro horário que existe.
 - **Conversas, mensagens e IA** vêm do uso mensal (`usos_mensais`), somado durante o atendimento: conversas iniciadas, mensagens recebidas, enviadas por categoria da Meta (serviço, utilidade, marketing), tokens e custo estimado da IA em dólares.

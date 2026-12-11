@@ -1,4 +1,5 @@
 using Atendente.Api.Autenticacao;
+using Atendente.Application.Privacidade;
 using Atendente.Domain.Atendimento;
 using Atendente.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Authorization;
@@ -7,12 +8,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atendente.Api.Controllers;
 
-/// <summary>Os pacientes (leads) de uma clínica, só leitura. O Admin e a própria clínica consultam.</summary>
+/// <summary>
+/// Os pacientes (leads) de uma clínica. O Admin e a própria clínica consultam e, a pedido do
+/// paciente, apagam os dados dele.
+/// </summary>
 [ApiController]
 [Authorize]
 [ClinicaDaRota]
 [Route("clinicas/{" + ClinicaDaRotaAttribute.ParametroDaRota + ":guid}/pacientes")]
-public sealed class PacientesController(AppDbContext contexto) : ControllerBase
+public sealed class PacientesController(AppDbContext contexto, IExcluirDadosDoPaciente excluirDados) : ControllerBase
 {
     /// <summary>Os mais recentes primeiro. Filtra pela etapa do funil, se informada.</summary>
     [HttpGet]
@@ -48,5 +52,29 @@ public sealed class PacientesController(AppDbContext contexto) : ControllerBase
             .SingleOrDefaultAsync(cancellationToken);
 
         return paciente is null ? NotFound() : Ok(paciente);
+    }
+
+    /// <summary>
+    /// Apaga de vez o paciente e tudo o que é dele (LGPD, direito de eliminação). Antes, os meses
+    /// já terminados são fechados, para o relatório deles não mudar.
+    /// </summary>
+    [HttpDelete("{pacienteId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Excluir(Guid pacienteId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await excluirDados.ExecutarAsync(pacienteId, MotivoDaExclusao.PedidoDoPaciente, cancellationToken)
+                ? NoContent()
+                : NotFound();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "O paciente escreveu enquanto os dados eram apagados. O cadastro e a conversa continuam; tente de novo.");
+        }
     }
 }

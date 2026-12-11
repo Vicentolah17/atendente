@@ -4,6 +4,7 @@ using Atendente.Application.Agente;
 using Atendente.Application.Agente.Ferramentas;
 using Atendente.Application.Conversas;
 using Atendente.Application.Mensageria;
+using Atendente.Application.Privacidade;
 using Atendente.Application.Recepcao;
 using Atendente.Application.Relatorios;
 using Atendente.Application.Tenancy;
@@ -33,6 +34,11 @@ public static class DependencyInjection
 
         // O relatório do mês de uma clínica, pedido pela API administrativa.
         services.AddScoped<IGerarRelatorioMensal, GerarRelatorioMensal>();
+        services.AddScoped<CalculadoraDoMes>();
+        services.AddScoped<IFecharMeses, FecharMeses>();
+
+        // LGPD: exclusão dos dados de um paciente, por pedido ou pela rotina de retenção.
+        services.AddScoped<IExcluirDadosDoPaciente, ExcluirDadosDoPaciente>();
 
         // Os modelos de prompt são lidos uma vez; montar o prompt não guarda estado.
         services.AddSingleton<PromptBuilder>();

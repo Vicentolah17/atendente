@@ -69,6 +69,37 @@ public class ClinicaTests
     }
 
     [Fact]
+    public void Criar_SemRetencaoInformada_Guarda12Meses()
+    {
+        Assert.Equal(12, Clinica.Criar("Clínica Fictícia", "Estética", Agora).RetencaoEmMeses);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(24)]
+    [InlineData(120)]
+    public void DefinirRetencao_DentroDoLimite_Guarda(int meses)
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        clinica.DefinirRetencao(meses);
+
+        Assert.Equal(meses, clinica.RetencaoEmMeses);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(121)]
+    public void DefinirRetencao_ForaDoLimite_LancaENaoMuda(int meses)
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => clinica.DefinirRetencao(meses));
+        Assert.Equal(12, clinica.RetencaoEmMeses);
+    }
+
+    [Fact]
     public void InicioDoDia_FusoDePalmas_MeiaNoiteLocalEhTresDaManhaEmUtc()
     {
         var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);

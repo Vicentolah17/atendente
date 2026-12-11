@@ -102,7 +102,8 @@ public sealed class PromptBuilder
     /// <summary>O texto exato do aviso, que também é conferido na resposta antes de enviar.</summary>
     internal static string AvisoDePrivacidade(Clinica clinica)
     {
-        var aviso = $"Seus dados são usados só para o seu atendimento na {Neutralizar(clinica.Nome)}, conforme a LGPD.";
+        var aviso = $"Seus dados são usados só para o seu atendimento na {Neutralizar(clinica.Nome)}, conforme a LGPD. "
+            + "Para pedir a exclusão deles, é só avisar por aqui.";
 
         return clinica.Agente.LinkDoAvisoDePrivacidade is { } link
             ? $"{aviso} Política de privacidade: {link}"

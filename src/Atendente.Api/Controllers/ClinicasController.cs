@@ -92,6 +92,16 @@ public sealed class ClinicasController(AppDbContext contexto, ITenantContext ten
     public Task<IActionResult> Suspender(CancellationToken cancellationToken) =>
         AlterarAsync(clinica => clinica.Suspender(), cancellationToken);
 
+    /// <summary>Prazo de retenção (LGPD): passado esse tempo da última mensagem, a rotina apaga o paciente.</summary>
+    [HttpPut(RotaDaClinica + "/retencao")]
+    [Authorize(Roles = nameof(Papel.Admin))]
+    [ClinicaDaRota]
+    [ProducesResponseType<DetalhesDaClinica>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> DefinirRetencao(RetencaoDaClinica retencao, CancellationToken cancellationToken) =>
+        AlterarAsync(clinica => clinica.DefinirRetencao(retencao.Meses!.Value), cancellationToken);
+
     [HttpPost(RotaDaClinica + "/reativar")]
     [Authorize(Roles = nameof(Papel.Admin))]
     [ClinicaDaRota]

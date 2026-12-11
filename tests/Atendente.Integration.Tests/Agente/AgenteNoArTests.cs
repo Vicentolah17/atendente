@@ -78,7 +78,7 @@ public class AgenteNoArTests(ApiComPostgresFactory postgres)
         Assert.Equal(StatusMensagemEntrada.Falhou, gravada.Status);
         Assert.Equal(1, gravada.Tentativas);
         Assert.Contains(nameof(FalhaNaIaException), gravada.UltimoErro);
-        Assert.Equal(AvisarFalhaNoAtendimento.Texto, JsonNode.Parse(meta.Corpo!)!["text"]!["body"]!.GetValue<string>());
+        AssertMensagemFixaComAviso(meta);
 
         // A equipe assume a conversa: o handoff fica aberto com a origem da falha.
         await using var escopo = fila.CriarEscopoDaClinica();
@@ -104,7 +104,7 @@ public class AgenteNoArTests(ApiComPostgresFactory postgres)
         await Processar(fila);
 
         Assert.Equal(StatusMensagemEntrada.Falhou, (await fila.BuscarAsync(wamid)).Status);
-        Assert.Equal(AvisarFalhaNoAtendimento.Texto, JsonNode.Parse(meta.Corpo!)!["text"]!["body"]!.GetValue<string>());
+        AssertMensagemFixaComAviso(meta);
     }
 
     [Fact]
@@ -118,7 +118,15 @@ public class AgenteNoArTests(ApiComPostgresFactory postgres)
         Assert.True(await Processar(fila));
 
         Assert.Equal(StatusMensagemEntrada.Falhou, (await fila.BuscarAsync(wamid)).Status);
-        Assert.Equal(AvisarFalhaNoAtendimento.Texto, JsonNode.Parse(meta.Corpo!)!["text"]!["body"]!.GetValue<string>());
+        AssertMensagemFixaComAviso(meta);
+    }
+
+    // Primeiro contato: a mensagem fixa leva o aviso de privacidade, que a IA não chegou a dar.
+    private static void AssertMensagemFixaComAviso(MetaFalsa meta)
+    {
+        var enviada = JsonNode.Parse(meta.Corpo!)!["text"]!["body"]!.GetValue<string>();
+        Assert.StartsWith(AvisarFalhaNoAtendimento.Texto, enviada, StringComparison.Ordinal);
+        Assert.Contains("conforme a LGPD", enviada, StringComparison.Ordinal);
     }
 
     private Task<FilaDeTeste> CriarFila(MetaFalsa meta, Dictionary<string, string?>? configuracao = null) =>

@@ -169,7 +169,7 @@ public class PromptBuilderTests
         var prompt = Montar(clinica: clinica);
 
         Assert.Contains(
-            "Inclua nesta resposta, com estas palavras: \"Seus dados são usados só para o seu atendimento na Clínica Fictícia, conforme a LGPD. Política de privacidade: https://clinica-ficticia.example/privacidade\"",
+            "Inclua nesta resposta, com estas palavras: \"Seus dados são usados só para o seu atendimento na Clínica Fictícia, conforme a LGPD. Para pedir a exclusão deles, é só avisar por aqui. Política de privacidade: https://clinica-ficticia.example/privacidade\"",
             prompt,
             StringComparison.Ordinal);
     }
@@ -179,7 +179,7 @@ public class PromptBuilderTests
     {
         var prompt = Montar(clinica: Clinica.Criar("Clínica Fictícia", "Estética", Agora));
 
-        Assert.Contains("\"Seus dados são usados só para o seu atendimento na Clínica Fictícia, conforme a LGPD.\"", prompt, StringComparison.Ordinal);
+        Assert.Contains("\"Seus dados são usados só para o seu atendimento na Clínica Fictícia, conforme a LGPD. Para pedir a exclusão deles, é só avisar por aqui.\"", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("Política de privacidade:", prompt, StringComparison.Ordinal);
     }
 

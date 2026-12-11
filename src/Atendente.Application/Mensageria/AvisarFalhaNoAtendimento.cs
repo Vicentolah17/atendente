@@ -1,3 +1,4 @@
+using Atendente.Application.Agente;
 using Atendente.Application.Persistencia;
 using Atendente.Application.Uso;
 using Atendente.Application.WhatsApp;
@@ -11,7 +12,8 @@ namespace Atendente.Application.Mensageria;
 
 /// <summary>
 /// Quando o atendimento falha de vez: a conversa vai para a equipe (handoff) e o paciente recebe
-/// uma mensagem fixa, sem IA, de que a resposta já vem.
+/// uma mensagem fixa, sem IA, de que a resposta já vem. Se for a primeira mensagem que ele recebe,
+/// o aviso de privacidade vai junto.
 /// </summary>
 public sealed class AvisarFalhaNoAtendimento(
     IAppDbContext banco,
@@ -31,10 +33,11 @@ public sealed class AvisarFalhaNoAtendimento(
         var primeira = mensagens[0];
         var agora = relogio.GetUtcNow();
 
-        // Existe quando as mensagens chegaram a ser gravadas antes da falha.
-        var conversa = await banco.Conversas
-            .Where(c => banco.Pacientes.Any(p => p.Id == c.PacienteId && p.Telefone == primeira.Remetente))
-            .SingleOrDefaultAsync(CancellationToken.None);
+        // Existem quando as mensagens chegaram a ser gravadas antes da falha.
+        var paciente = await banco.Pacientes.SingleOrDefaultAsync(p => p.Telefone == primeira.Remetente, CancellationToken.None);
+        var conversa = paciente is null
+            ? null
+            : await banco.Conversas.SingleOrDefaultAsync(c => c.PacienteId == paciente.Id, CancellationToken.None);
 
         // Antes do envio: mesmo que a mensagem fixa não saia, a equipe fica com a conversa.
         if (conversa is { PodeTransferirParaHumano: true })
@@ -44,10 +47,16 @@ public sealed class AvisarFalhaNoAtendimento(
             logger.LogWarning("Conversa transferida para a equipe depois de falha no atendimento");
         }
 
-        var wamid = await whatsApp.EnviarTextoAsync(primeira.PhoneNumberId, primeira.Remetente, Texto, cancellationToken);
+        // Sem paciente gravado, não há como saber se ele já recebeu o aviso: vai de novo.
+        var texto = paciente is { AceitouAvisoDePrivacidade: true }
+            ? Texto
+            : $"{Texto}\n\n{PromptBuilder.AvisoDePrivacidade(await banco.CarregarClinicaAtualAsync(CancellationToken.None))}";
+
+        var wamid = await whatsApp.EnviarTextoAsync(primeira.PhoneNumberId, primeira.Remetente, texto, cancellationToken);
 
         // Fica na conversa, quando ela existe, para o histórico e a equipe saberem o que o paciente recebeu.
-        banco.Mensagens.Add(Mensagem.CriarTextoEnviado(wamid, Texto, relogio.GetUtcNow(), conversa));
+        banco.Mensagens.Add(Mensagem.CriarTextoEnviado(wamid, texto, relogio.GetUtcNow(), conversa));
+        paciente?.AceitarAvisoDePrivacidade(agora);
         await banco.SaveChangesAsync(CancellationToken.None);
         await contador.RegistrarAsync(IncrementoDeUso.DeMensagemEnviada(CategoriaMeta.Servico), agora, CancellationToken.None);
 

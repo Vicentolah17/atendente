@@ -1,5 +1,6 @@
 using Atendente.Application.Acesso;
 using Atendente.Application.Ia;
+using Atendente.Application.Mensageria;
 using Atendente.Application.Persistencia;
 using Atendente.Application.Uso;
 using Atendente.Application.WhatsApp;
@@ -11,6 +12,7 @@ using Atendente.Infrastructure.Mensageria;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.Persistencia.Seed;
 using Atendente.Infrastructure.Persistencia.Tenancy;
+using Atendente.Infrastructure.Privacidade;
 using Atendente.Infrastructure.Recepcao;
 using Atendente.Infrastructure.Uso;
 using Atendente.Infrastructure.WhatsApp;
@@ -48,6 +50,7 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<PrecosDaIaOptions>, PrecosDaIaOptionsValidator>();
         services.AddSingleton<ITabelaDePrecosDaIa, TabelaDePrecosDaIa>();
         services.AddScoped<IRegistroDeUso, RegistroDeUso>();
+        services.AddScoped<IFilaDeEntrada>(servicos => servicos.GetRequiredService<FilaDeEntrada>());
 
         // Só a Api, no ambiente Development, chama o seed. A seção "Seed" é opcional.
         services.AddOptions<SeedOptions>().Bind(configuration.GetSection(SeedOptions.Secao));
@@ -82,6 +85,14 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<ConversasInativasOptions>, ConversasInativasOptionsValidator>();
         services.AddSingleton<VerificadorDeConversasInativas>();
         services.AddHostedService<WorkerDeConversasInativas>();
+
+        // LGPD: apaga os pacientes cujo prazo de retenção venceu.
+        services.AddOptions<RetencaoOptions>()
+            .Bind(configuration.GetSection(RetencaoOptions.Secao))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<RetencaoOptions>, RetencaoOptionsValidator>();
+        services.AddSingleton<VerificadorDeRetencao>();
+        services.AddHostedService<WorkerDeRetencao>();
 
         services.AddOptions<WhatsAppOptions>()
             .Bind(configuration.GetSection(WhatsAppOptions.Secao))

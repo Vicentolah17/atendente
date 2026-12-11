@@ -22,9 +22,14 @@ public interface IAppDbContext
 
     DbSet<UsoMensal> UsosMensais { get; }
 
+    DbSet<FechamentoMensal> FechamentosMensais { get; }
+
     DbSet<Paciente> Pacientes { get; }
 
     DbSet<Conversa> Conversas { get; }
+
+    /// <summary>As mudanças de estado das conversas. Normalmente lidas junto com a conversa; à parte, para apagar.</summary>
+    DbSet<TransicaoConversa> TransicoesConversa { get; }
 
     DbSet<SolicitacaoAgendamento> SolicitacoesAgendamento { get; }
 

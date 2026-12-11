@@ -332,7 +332,7 @@ public class AtenderPacienteTests(ApiComPostgresFactory postgres)
     }
 
     [Fact]
-    public async Task AvisarFalha_PacienteSemConversa_SoEnviaAMensagemFixa()
+    public async Task AvisarFalha_PacienteSemCadastro_EnviaAMensagemFixaComOAvisoDePrivacidade()
     {
         var fila = await CriarFila();
 
@@ -342,8 +342,38 @@ public class AtenderPacienteTests(ApiComPostgresFactory postgres)
                 .ExecutarAsync([Texto("Oi", "wamid.agente-0001")], Cancelamento);
         }
 
-        Assert.Equal(AvisarFalhaNoAtendimento.Texto, Assert.Single(_whatsApp.Enviadas).Texto);
+        // Primeira mensagem que o paciente recebe: o aviso vai junto, mesmo sem a IA.
+        var enviada = Assert.Single(_whatsApp.Enviadas).Texto;
+        Assert.StartsWith(AvisarFalhaNoAtendimento.Texto, enviada, StringComparison.Ordinal);
+        Assert.Contains("conforme a LGPD", enviada, StringComparison.Ordinal);
         Assert.Empty(await Handoffs(fila));
+    }
+
+    [Fact]
+    public async Task AvisarFalha_PacienteGravadoSemAviso_EnviaOAvisoERegistraQueRecebeu()
+    {
+        var fila = await CriarFila();
+        await using (var escopo = fila.CriarEscopoDaClinica())
+        {
+            var banco = escopo.ServiceProvider.GetRequiredService<IAppDbContext>();
+            var paciente = Paciente.Registrar(Telefone, OrigemContato.WhatsApp, FilaDeTeste.Inicio);
+            var conversa = Conversa.Iniciar(paciente, FilaDeTeste.Inicio);
+            conversa.RegistrarMensagemDoPaciente(FilaDeTeste.Inicio);
+            banco.Pacientes.Add(paciente);
+            banco.Conversas.Add(conversa);
+            await banco.SaveChangesAsync(Cancelamento);
+        }
+
+        await using (var escopo = fila.CriarEscopoDaClinica())
+        {
+            await escopo.ServiceProvider.GetRequiredService<IAvisarFalhaNoAtendimento>()
+                .ExecutarAsync([Texto("Oi", "wamid.agente-0001")], Cancelamento);
+        }
+
+        Assert.Contains("conforme a LGPD", Assert.Single(_whatsApp.Enviadas).Texto, StringComparison.Ordinal);
+        var (atendido, _, mensagens) = await Atendimento(fila);
+        Assert.True(atendido.AceitouAvisoDePrivacidade);
+        Assert.Contains("conforme a LGPD", mensagens[^1].Conteudo, StringComparison.Ordinal);
     }
 
     private Task<FilaDeTeste> CriarFila() =>

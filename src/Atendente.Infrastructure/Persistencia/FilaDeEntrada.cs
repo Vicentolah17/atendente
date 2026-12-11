@@ -1,3 +1,5 @@
+using Atendente.Application.Mensageria;
+using Atendente.Application.Tenancy;
 using Atendente.Domain.Mensageria;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,7 +8,11 @@ namespace Atendente.Infrastructure.Persistencia;
 /// <summary>
 /// A fila de mensagens recebidas, na tabela mensagens_entrada: o webhook grava, o worker consome.
 /// </summary>
-public sealed class FilaDeEntrada(AppDbContext contexto)
+/// <remarks>
+/// A tabela não tem filtro de clínica, porque o worker lê todas. Só a limpeza, pedida por um caso
+/// de uso, usa a clínica do escopo.
+/// </remarks>
+public sealed class FilaDeEntrada(AppDbContext contexto, ITenantContext tenant) : IFilaDeEntrada
 {
     /// <summary>
     /// Devolve false quando o wamid já estava na fila: é a Meta reenviando o mesmo webhook.
@@ -127,4 +133,16 @@ public sealed class FilaDeEntrada(AppDbContext contexto)
 
     /// <summary>Grava a mudança de status de uma mensagem já reservada.</summary>
     public Task SalvarAsync(CancellationToken cancellationToken) => contexto.SaveChangesAsync(cancellationToken);
+
+    public Task<int> ApagarTerminadasDoRemetenteAsync(string remetente, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(remetente);
+        var clinicaId = tenant.ClinicaId;
+
+        return contexto.MensagensEntrada
+            .Where(m => m.ClinicaId == clinicaId
+                && m.Remetente == remetente
+                && (m.Status == StatusMensagemEntrada.Processada || m.Status == StatusMensagemEntrada.Falhou))
+            .ExecuteDeleteAsync(cancellationToken);
+    }
 }

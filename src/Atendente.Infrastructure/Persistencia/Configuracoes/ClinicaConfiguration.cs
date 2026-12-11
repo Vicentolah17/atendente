@@ -8,7 +8,9 @@ internal sealed class ClinicaConfiguration : IEntityTypeConfiguration<Clinica>
 {
     public void Configure(EntityTypeBuilder<Clinica> builder)
     {
-        builder.ToTable("clinicas");
+        builder.ToTable("clinicas", tabela => tabela.HasCheckConstraint(
+            "ck_clinicas_retencao_em_meses",
+            $"retencao_em_meses BETWEEN {Clinica.RetencaoMinimaEmMeses} AND {Clinica.RetencaoMaximaEmMeses}"));
 
         builder.HasKey(c => c.Id);
         builder.Property(c => c.Id).ValueGeneratedNever();

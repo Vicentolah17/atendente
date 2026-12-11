@@ -210,6 +210,13 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
    curl http://localhost:5052/clinicas/CLINIC_ID/relatorios-mensais/2026/11 -H "Authorization: Bearer YOUR_TOKEN"
    ```
 
+   Deleting a patient's data on request (LGPD) removes the patient, the conversation, messages, requests and handoffs for good; only aggregate numbers stay. Each clinic also has a retention period (12 months by default) after which a background job deletes inactive patients:
+
+   ```bash
+   curl -X DELETE http://localhost:5052/clinicas/CLINIC_ID/pacientes/PATIENT_ID -H "Authorization: Bearer YOUR_TOKEN"
+   curl -X PUT http://localhost:5052/clinicas/CLINIC_ID/retencao -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" -d '{"meses":24}'
+   ```
+
    The full list of admin routes is in [docs/arquitetura.md](docs/arquitetura.md) (in Portuguese).
 
 ### Tests

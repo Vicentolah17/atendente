@@ -464,6 +464,10 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("nome");
 
+                    b.Property<int>("RetencaoEmMeses")
+                        .HasColumnType("integer")
+                        .HasColumnName("retencao_em_meses");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -517,7 +521,10 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.HasKey("Id")
                         .HasName("pk_clinicas");
 
-                    b.ToTable("clinicas", (string)null);
+                    b.ToTable("clinicas", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_clinicas_retencao_em_meses", "retencao_em_meses BETWEEN 1 AND 120");
+                        });
                 });
 
             modelBuilder.Entity("Atendente.Domain.Clinicas.HorarioFuncionamento", b =>
@@ -803,6 +810,82 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                     b.ToTable("mensagens_entrada", (string)null);
                 });
 
+            modelBuilder.Entity("Atendente.Domain.Uso.FechamentoMensal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AgendamentosCancelados")
+                        .HasColumnType("integer")
+                        .HasColumnName("agendamentos_cancelados");
+
+                    b.Property<int>("AgendamentosConfirmados")
+                        .HasColumnType("integer")
+                        .HasColumnName("agendamentos_confirmados");
+
+                    b.Property<int>("AgendamentosPendentes")
+                        .HasColumnType("integer")
+                        .HasColumnName("agendamentos_pendentes");
+
+                    b.Property<int>("AgendamentosSolicitados")
+                        .HasColumnType("integer")
+                        .HasColumnName("agendamentos_solicitados");
+
+                    b.Property<Guid>("ClinicaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("clinica_id");
+
+                    b.Property<DateTimeOffset>("FechadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fechado_em");
+
+                    b.Property<int>("Handoffs")
+                        .HasColumnType("integer")
+                        .HasColumnName("handoffs");
+
+                    b.Property<int>("HandoffsDevolvidosPorTempoLimite")
+                        .HasColumnType("integer")
+                        .HasColumnName("handoffs_devolvidos_por_tempo_limite");
+
+                    b.Property<int>("HandoffsPeloAgente")
+                        .HasColumnType("integer")
+                        .HasColumnName("handoffs_pelo_agente");
+
+                    b.Property<int>("HandoffsPorFalhaNoAtendimento")
+                        .HasColumnType("integer")
+                        .HasColumnName("handoffs_por_falha_no_atendimento");
+
+                    b.Property<int>("LeadsNovos")
+                        .HasColumnType("integer")
+                        .HasColumnName("leads_novos");
+
+                    b.Property<int>("LeadsQualificados")
+                        .HasColumnType("integer")
+                        .HasColumnName("leads_qualificados");
+
+                    b.Property<double?>("MediaDeRespostaEmSegundos")
+                        .HasColumnType("double precision")
+                        .HasColumnName("media_de_resposta_em_segundos");
+
+                    b.Property<DateOnly>("Mes")
+                        .HasColumnType("date")
+                        .HasColumnName("mes");
+
+                    b.Property<int>("Respostas")
+                        .HasColumnType("integer")
+                        .HasColumnName("respostas");
+
+                    b.HasKey("Id")
+                        .HasName("pk_fechamentos_mensais");
+
+                    b.HasIndex("ClinicaId", "Mes")
+                        .IsUnique()
+                        .HasDatabaseName("ix_fechamentos_mensais_clinica_id_mes");
+
+                    b.ToTable("fechamentos_mensais", (string)null);
+                });
+
             modelBuilder.Entity("Atendente.Domain.Uso.UsoMensal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1031,6 +1114,16 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_mensagens_entrada_clinicas_clinica_id");
+                });
+
+            modelBuilder.Entity("Atendente.Domain.Uso.FechamentoMensal", b =>
+                {
+                    b.HasOne("Atendente.Domain.Clinicas.Clinica", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_fechamentos_mensais_clinicas_clinica_id");
                 });
 
             modelBuilder.Entity("Atendente.Domain.Uso.UsoMensal", b =>

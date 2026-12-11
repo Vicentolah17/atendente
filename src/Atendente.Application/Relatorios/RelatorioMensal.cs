@@ -1,9 +1,15 @@
+using Atendente.Domain.Uso;
+
 namespace Atendente.Application.Relatorios;
 
 /// <summary>
 /// O mês de uma clínica em números: atendimento, funil, equipe, mensagens e custo da IA.
 /// O mês segue o fuso da clínica: <see cref="Inicio"/> e <see cref="Fim"/> são os limites em UTC.
 /// </summary>
+/// <param name="FechadoEm">
+/// Quando o mês foi fechado. Mês fechado traz leads, agendamentos, handoffs e tempo de resposta
+/// como estavam nesse momento; vazio, os números são calculados agora.
+/// </param>
 public sealed record RelatorioMensal(
     Guid ClinicaId,
     string Clinica,
@@ -17,21 +23,8 @@ public sealed record RelatorioMensal(
     HandoffsDoMes Handoffs,
     TempoDeRespostaDoMes TempoDeResposta,
     MensagensDoMes Mensagens,
-    IaDoMes Ia);
-
-/// <param name="Novos">Pacientes que escreveram pela primeira vez no mês.</param>
-/// <param name="Qualificados">Desses, os que já passaram da etapa Novo no funil.</param>
-public sealed record LeadsDoMes(int Novos, int Qualificados);
-
-/// <summary>Pedidos de agendamento feitos no mês, pelo status de hoje.</summary>
-public sealed record AgendamentosDoMes(int Solicitados, int Pendentes, int Confirmados, int Cancelados);
-
-/// <param name="DevolvidosPorTempoLimite">Ninguém da equipe assumiu a tempo e a conversa voltou ao agente.</param>
-public sealed record HandoffsDoMes(int Total, int PeloAgente, int PorFalhaNoAtendimento, int DevolvidosPorTempoLimite);
-
-/// <param name="Respostas">Quantas respostas entraram na média.</param>
-/// <param name="MediaEmSegundos">Vazio quando não houve resposta no mês.</param>
-public sealed record TempoDeRespostaDoMes(int Respostas, double? MediaEmSegundos);
+    IaDoMes Ia,
+    DateTimeOffset? FechadoEm);
 
 /// <summary>Mensagens recebidas e enviadas, as enviadas pela categoria em que a Meta cobra.</summary>
 public sealed record MensagensDoMes(int Recebidas, int Servico, int Utilidade, int Marketing, int Enviadas);

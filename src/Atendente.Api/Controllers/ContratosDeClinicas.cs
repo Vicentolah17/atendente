@@ -43,6 +43,7 @@ public sealed record DetalhesDaClinica(
     string? Convenios,
     string? TelefoneDaRecepcao,
     DateTimeOffset CriadaEm,
+    int RetencaoEmMeses,
     AgenteDaClinica Agente,
     IReadOnlyList<NumeroDaClinica> NumerosWhatsApp)
 {
@@ -56,9 +57,13 @@ public sealed record DetalhesDaClinica(
         clinica.Convenios,
         clinica.TelefoneDaRecepcao,
         clinica.CriadaEm,
+        clinica.RetencaoEmMeses,
         AgenteDaClinica.De(clinica.Agente),
         [.. clinica.NumerosWhatsApp.OrderBy(n => n.PhoneNumberId).Select(n => new NumeroDaClinica(n.PhoneNumberId, n.WabaId))]);
 }
+
+/// <summary>Por quantos meses os dados de um paciente ficam guardados depois da última mensagem dele.</summary>
+public sealed record RetencaoDaClinica([Required, Range(Clinica.RetencaoMinimaEmMeses, Clinica.RetencaoMaximaEmMeses)] int? Meses);
 
 public sealed record ResumoDaClinica(Guid Id, string Nome, string Nicho, StatusClinica Status, DateTimeOffset CriadaEm);
 

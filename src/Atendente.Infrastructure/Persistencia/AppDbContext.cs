@@ -35,6 +35,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
     public DbSet<UsoMensal> UsosMensais => Set<UsoMensal>();
 
+    public DbSet<FechamentoMensal> FechamentosMensais => Set<FechamentoMensal>();
+
     public DbSet<SolicitacaoAgendamento> SolicitacoesAgendamento => Set<SolicitacaoAgendamento>();
 
     public DbSet<Handoff> Handoffs => Set<Handoff>();

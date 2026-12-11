@@ -13,6 +13,11 @@ public sealed class Clinica
     public const int TamanhoMinimoTelefone = 10;
     public const int TamanhoMaximoTelefone = 15;
 
+    /// <summary>Por quantos meses os dados de um paciente ficam guardados depois da última mensagem dele (LGPD).</summary>
+    public const int RetencaoPadraoEmMeses = 12;
+    public const int RetencaoMinimaEmMeses = 1;
+    public const int RetencaoMaximaEmMeses = 120;
+
     /// <summary>Palmas-TO não tem horário de verão e segue o fuso do Tocantins.</summary>
     public const string FusoHorarioPadrao = "America/Araguaina";
 
@@ -42,6 +47,12 @@ public sealed class Clinica
     public string? TelefoneDaRecepcao { get; private set; }
 
     public DateTimeOffset CriadaEm { get; private set; }
+
+    /// <summary>
+    /// Meses que os dados de um paciente ficam guardados depois da última mensagem dele. Vencido o
+    /// prazo, a rotina de retenção apaga o paciente e tudo o que é dele.
+    /// </summary>
+    public int RetencaoEmMeses { get; private set; } = RetencaoPadraoEmMeses;
 
     /// <summary>Nome, tom, regras extras e modelo de IA do agente desta clínica.</summary>
     public ConfiguracaoAgente Agente { get; private set; } = ConfiguracaoAgente.Padrao;
@@ -110,6 +121,15 @@ public sealed class Clinica
     {
         ArgumentNullException.ThrowIfNull(configuracao);
         Agente = configuracao;
+    }
+
+    /// <exception cref="ArgumentOutOfRangeException">Fora de 1 a 120 meses.</exception>
+    public void DefinirRetencao(int meses)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(meses, RetencaoMinimaEmMeses);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(meses, RetencaoMaximaEmMeses);
+
+        RetencaoEmMeses = meses;
     }
 
     public void Suspender() => Status = StatusClinica.Suspensa;
