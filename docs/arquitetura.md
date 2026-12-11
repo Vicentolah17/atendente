@@ -100,7 +100,7 @@ Objetivo duplo:
 
 ### Produção
 
-Uma VPS Linux com Docker Compose (`deploy/compose.yaml`). O passo a passo do servidor entra no `docs/deploy.md` no fim da Fase 6.
+Uma VPS Linux com Docker Compose (`deploy/compose.yaml`), escolha registrada na [ADR 0006](adr/0006-producao-em-vps.md). O passo a passo do servidor, da Meta e da clínica piloto está em [deploy.md](deploy.md).
 
 - **Caddy** na frente, único serviço com portas abertas (80 e 443). Pede e renova o certificado do domínio sozinho, redireciona HTTP para HTTPS e manda HSTS.
 - **migracoes** roda a cada `docker compose up`, depois que o banco está de pé. A Api só sobe se as migrations terminarem sem erro.
@@ -583,7 +583,7 @@ Mensagem do bot do Telegram para o operador da plataforma quando algo precisa de
 - O envio fica fora do atendimento: o alerta entra numa fila em memória e um worker manda. Telegram fora do ar não atrasa nem derruba o atendimento; o alerta que não sai vai para o log.
 - O mesmo problema (tipo, clínica e o que separa um caso do outro) fica em silêncio por `SilencioEntreAlertasIguais` (padrão 30 minutos) depois de alertado, para uma pane não virar centenas de mensagens. Fila e silêncio são só em memória: se a Api reiniciar com o problema ainda lá, ele é alertado de novo.
 - O token vai na URL da Bot API, por isso o cliente HTTP do Telegram não grava log de requisição.
-- O verificador de fila travada roda dentro da Api: pega worker parado, não a Api fora do ar. Para isso, um monitor externo no `/health` (no `docs/deploy.md`).
+- O verificador de fila travada roda dentro da Api: pega worker parado, não a Api fora do ar. Para isso, um monitor externo no `/health` ([deploy.md](deploy.md), seção 6).
 
 #### Relatório mensal
 
@@ -624,12 +624,14 @@ atendente/
   .github/workflows/ci.yml
   docs/
     arquitetura.md
+    deploy.md
     adr/
       0001-dotnet-10-lts.md
       0002-multi-tenant-coluna-clinicaid.md
       0003-whatsapp-cloud-api-oficial.md
       0004-fila-no-postgres.md
       0005-sdk-oficial-da-anthropic.md
+      0006-producao-em-vps.md
   prompts/
     base.md
     exemplos.md
@@ -685,8 +687,8 @@ atendente/
 6. Claude como provedor padrão de IA, com troca por configuração.
 7. Painel React fora do MVP: administração só por API.
 8. Repositório público, só com dados fictícios.
+9. Produção numa VPS Linux com Docker Compose, em vez de serviços gerenciados de nuvem ([ADR 0006](adr/0006-producao-em-vps.md)).
 
 ### Em aberto
 
 1. Nome definitivo da solução (Atendente é provisório).
-2. Hospedagem: decidir na Fase 6.

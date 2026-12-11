@@ -6,7 +6,7 @@ Multi-tenant WhatsApp assistant for healthcare clinics, built with C# and .NET 1
 
 Each clinic gets a dedicated number on the official **WhatsApp Cloud API** and an AI agent that answers patients 24/7: it qualifies the lead, looks up the clinic's own procedures, prices and opening hours through tools (it never makes up a price), records appointment requests and hands the conversation over to the clinic's staff when a human is needed.
 
-> **Status:** in development. Phases 0 to 5 are done; phase 6 (production) is in progress. See the [roadmap](#roadmap).
+> **Status:** MVP complete (phases 0 to 6). Next: the first pilot clinic on a real number. See the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -245,7 +245,7 @@ docker run -p 8080:8080 \
 
 The `atendente-keys` volume keeps the ASP.NET Data Protection keys that decrypt each clinic's WhatsApp token: losing it means every clinic has to register its token again.
 
-For production, [`deploy/`](deploy/) has a Docker Compose stack for a single Linux VPS: Caddy with automatic HTTPS in front, a one-shot container that applies the EF Core migration bundle before the API starts, the API and PostgreSQL on an internal network, and daily backup and restore scripts for the database and the Data Protection keys.
+For production, [`deploy/`](deploy/) has a Docker Compose stack for a single Linux VPS: Caddy with automatic HTTPS in front, a one-shot container that applies the EF Core migration bundle before the API starts, the API and PostgreSQL on an internal network, and daily backup and restore scripts for the database and the Data Protection keys. The step-by-step server setup is in [docs/deploy.md](docs/deploy.md) (in Portuguese).
 
 Operational alerts go to the operator through a Telegram bot (`Alertas__TelegramTokenDoBot` and `Alertas__TelegramChatId`): failed replies, undelivered messages, reception notices that gave up, stuck queues and clinics that hit their daily AI spend limit. Alerts never carry patient data, repeats of the same problem are muted for a while, and without a bot configured they only go to the log.
 
@@ -267,16 +267,18 @@ dotnet test
 | 3. Brain | Claude integration, layered prompt, agent tools, history, token cost | Done |
 | 4. Handoff and scheduling | Appointment requests, human handoff, front desk notification | Done |
 | 5. Admin and LGPD | JWT admin API, monthly report, data retention and deletion, usage limits | Done |
-| 6. Production | Docker image, deploy, backups, operational alerts | In progress |
+| 6. Production | Docker image, deploy, backups, operational alerts | Done |
 
 ## Documentation
 
 Written in Portuguese, the project's working language:
 
 - [Architecture](docs/arquitetura.md)
+- [Production deploy](docs/deploy.md): VPS, Docker, Meta setup, alerts, backups and pilot clinic onboarding
 - Architecture Decision Records:
   - [0001 · .NET 10 LTS](docs/adr/0001-dotnet-10-lts.md)
   - [0002 · Multi-tenancy by `ClinicaId` column](docs/adr/0002-multi-tenant-coluna-clinicaid.md)
   - [0003 · Official WhatsApp Cloud API](docs/adr/0003-whatsapp-cloud-api-oficial.md)
   - [0004 · Queue in PostgreSQL](docs/adr/0004-fila-no-postgres.md)
   - [0005 · Official Anthropic SDK for C#](docs/adr/0005-sdk-oficial-da-anthropic.md)
+  - [0006 · Production on a VPS](docs/adr/0006-producao-em-vps.md)
