@@ -77,6 +77,7 @@ Objetivo duplo:
 - Health checks.
 - xUnit nos testes, Testcontainers para PostgreSQL real nos testes de integração.
 - Docker e docker-compose (API + PostgreSQL) para rodar local.
+- Imagem de produção pelo `Dockerfile` da raiz (veja abaixo).
 - GitHub Actions: build e testes a cada push.
 - Segredos: user-secrets em desenvolvimento, variáveis de ambiente em produção. Tokens da Meta criptografados no banco com ASP.NET Data Protection.
 
@@ -85,6 +86,16 @@ Objetivo duplo:
 - Túnel HTTPS para o webhook (Dev Tunnels ou ngrok).
 - Número de teste fornecido pela própria Meta no app de desenvolvedor.
 - Seed só no ambiente Development: duas clínicas fictícias (estética e fisioterapia), criadas ao subir a Api sem duplicar nada. O número de teste da Meta, se estiver nos user-secrets (`Seed:NumeroDeTeste`), fica ligado à clínica de estética.
+
+### Imagem de produção
+
+- `Dockerfile` em dois estágios: o SDK do .NET compila e publica; a imagem final tem só o runtime do ASP.NET.
+- Imagem final Ubuntu chiseled (`aspnet:10.0-noble-chiseled-extra`): sem shell, sem gerenciador de pacotes e rodando como usuário sem privilégios. O `-extra` traz tzdata e ICU, necessários para o fuso de cada clínica.
+- Uma imagem só: a Api e os workers (fila de entrada, avisos à recepção, conversas inativas, retenção) rodam no mesmo processo.
+- Escuta HTTP na porta 8080. O HTTPS fica com o proxy na frente.
+- Nada de configuração secreta na imagem: banco, chave do JWT, chave da IA e segredos da Meta entram por variável de ambiente (`ConnectionStrings__Postgres`, `Autenticacao__ChaveDeAssinatura`, `Llm__ApiKey`, `WhatsApp__AppSecret` e assim por diante). Falta alguma obrigatória, a Api não sobe e sai com código 1.
+- As chaves do Data Protection ficam em `/var/lib/atendente/keys`, que precisa de um volume: sem ele, um novo contêiner não abre os tokens das clínicas gravados no banco.
+- O `.dockerignore` deixa de fora testes, documentação, `.git` e qualquer `.env` ou configuração de desenvolvimento.
 
 ## 4. Arquitetura em camadas
 
@@ -558,6 +569,8 @@ atendente/
   Directory.Packages.props
   .editorconfig
   docker-compose.yml
+  Dockerfile
+  .dockerignore
   README.md
   .github/workflows/ci.yml
   docs/

@@ -6,7 +6,7 @@ Multi-tenant WhatsApp assistant for healthcare clinics, built with C# and .NET 1
 
 Each clinic gets a dedicated number on the official **WhatsApp Cloud API** and an AI agent that answers patients 24/7: it qualifies the lead, looks up the clinic's own procedures, prices and opening hours through tools (it never makes up a price), records appointment requests and hands the conversation over to the clinic's staff when a human is needed.
 
-> **Status:** in development. Phases 0 to 5 are done; phase 6 (production) is next. See the [roadmap](#roadmap).
+> **Status:** in development. Phases 0 to 5 are done; phase 6 (production) is in progress. See the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -18,8 +18,8 @@ Each clinic gets a dedicated number on the official **WhatsApp Cloud API** and a
 | AI | Anthropic Messages API (Claude) with tool use, behind an `ILlmClient` port |
 | Background work | `BackgroundService` reading a PostgreSQL queue with `FOR UPDATE SKIP LOCKED` |
 | Observability | Serilog structured logging, health checks |
-| Tests | xUnit v3 on Microsoft.Testing.Platform, Testcontainers (planned) |
-| Tooling | Docker Compose, GitHub Actions, central package management |
+| Tests | xUnit v3 on Microsoft.Testing.Platform, Testcontainers |
+| Tooling | Docker (multi-stage, chiseled runtime image), Docker Compose, GitHub Actions, central package management |
 
 ## Architecture
 
@@ -228,6 +228,23 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
 
    The full list of admin routes is in [docs/arquitetura.md](docs/arquitetura.md) (in Portuguese).
 
+### Docker image
+
+The production image runs the API and its background workers as a non-root user on a chiseled (shell-less) Ubuntu base, listening on HTTP port 8080 behind a TLS proxy. All secrets come from environment variables:
+
+```bash
+docker build -t atendente-api .
+docker run -p 8080:8080 \
+  -e "ConnectionStrings__Postgres=Host=YOUR_DB_HOST;Database=atendente;Username=YOUR_USER;Password=YOUR_PASSWORD" \
+  -e "Autenticacao__ChaveDeAssinatura=AT_LEAST_32_RANDOM_CHARACTERS" \
+  -e "Llm__ApiKey=YOUR_ANTHROPIC_KEY" \
+  -e "WhatsApp__VerifyToken=YOUR_VERIFY_TOKEN" -e "WhatsApp__AppSecret=YOUR_APP_SECRET" \
+  -v atendente-keys:/var/lib/atendente/keys \
+  atendente-api
+```
+
+The `atendente-keys` volume keeps the ASP.NET Data Protection keys that decrypt each clinic's WhatsApp token: losing it means every clinic has to register its token again.
+
 ### Tests
 
 Docker must be running: the integration tests start a disposable PostgreSQL container with [Testcontainers](https://dotnet.testcontainers.org/) and apply the migrations to it.
@@ -246,7 +263,7 @@ dotnet test
 | 3. Brain | Claude integration, layered prompt, agent tools, history, token cost | Done |
 | 4. Handoff and scheduling | Appointment requests, human handoff, front desk notification | Done |
 | 5. Admin and LGPD | JWT admin API, monthly report, data retention and deletion, usage limits | Done |
-| 6. Production | Docker image, deploy, backups, operational alerts | Planned |
+| 6. Production | Docker image, deploy, backups, operational alerts | In progress |
 
 ## Documentation
 

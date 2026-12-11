@@ -135,6 +135,9 @@ catch (Exception ex) when (ex is not HostAbortedException)
 {
     // HostAbortedException é lançada de propósito pelas ferramentas do EF Core e não é erro.
     Log.Fatal(ex, "A aplicação parou por um erro inesperado");
+
+    // Código de saída diferente de zero: o Docker e quem monitora o contêiner precisam ver que foi falha.
+    Environment.ExitCode = 1;
 }
 finally
 {

@@ -1,0 +1,21 @@
+# Só o que a imagem precisa: arquivos de build, src/ e prompts/.
+**/bin/
+**/obj/
+**/*.user
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+tests/
+TestResults/
+docs/
+# Segredos locais nunca entram no contexto do build.
+.env
+**/appsettings.Development.json
+**/secrets.json
+Dockerfile
+.dockerignore
+docker-compose*.yml
+README.md
+projeto-agentes-arquitetura-v2.txt
