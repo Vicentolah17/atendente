@@ -245,6 +245,8 @@ docker run -p 8080:8080 \
 
 The `atendente-keys` volume keeps the ASP.NET Data Protection keys that decrypt each clinic's WhatsApp token: losing it means every clinic has to register its token again.
 
+For production, [`deploy/`](deploy/) has a Docker Compose stack for a single Linux VPS: Caddy with automatic HTTPS in front, a one-shot container that applies the EF Core migration bundle before the API starts, the API and PostgreSQL on an internal network, and daily backup and restore scripts for the database and the Data Protection keys.
+
 ### Tests
 
 Docker must be running: the integration tests start a disposable PostgreSQL container with [Testcontainers](https://dotnet.testcontainers.org/) and apply the migrations to it.

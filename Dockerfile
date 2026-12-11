@@ -1,5 +1,7 @@
-# Imagem da Api (que também roda os workers da fila, dos avisos e da retenção).
+# Imagem da Api (que também roda os workers da fila, dos avisos e da retenção) e, no alvo
+# "migracoes", o programa que aplica as migrations no banco antes de a Api subir.
 #   docker build -t atendente-api .
+#   docker build --target migracoes -t atendente-migracoes .
 # A configuração de produção (banco, chaves, segredos) entra por variável de ambiente: nada de segredo na imagem.
 
 # ---- build: SDK completo, só para compilar e publicar ----
@@ -25,6 +27,26 @@ RUN dotnet publish src/Atendente.Api/Atendente.Api.csproj \
 
 # Pasta das chaves do Data Protection, criada aqui porque a imagem final não tem shell.
 RUN mkdir -p /keys
+
+# ---- bundle: as migrations do EF Core num executável só ----
+FROM build AS bundle
+COPY dotnet-tools.json ./
+# O dotnet ef roda o Program.cs para achar o DbContext, e o Program exige uma connection string.
+# Gerar o bundle não conecta no banco: este valor de mentira vale só para este comando e não fica na imagem.
+RUN dotnet tool restore \
+    && ConnectionStrings__Postgres="Host=somente-no-build;Database=atendente" dotnet ef migrations bundle \
+        --project src/Atendente.Infrastructure \
+        --startup-project src/Atendente.Api \
+        --configuration Release \
+        --output /efbundle
+
+# ---- migracoes: roda uma vez a cada deploy e termina ----
+# Lê o banco de ConnectionStrings__Postgres, como a Api. Migration já aplicada não roda de novo.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra AS migracoes
+WORKDIR /app
+COPY --from=bundle /efbundle ./efbundle
+USER $APP_UID
+ENTRYPOINT ["./efbundle"]
 
 # ---- final: só o runtime do ASP.NET, sem shell e sem root ----
 # Chiseled: Ubuntu mínimo, sem gerenciador de pacotes. O "-extra" traz tzdata e ICU,

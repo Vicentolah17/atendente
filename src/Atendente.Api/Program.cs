@@ -10,6 +10,7 @@ using Atendente.Infrastructure.Acesso;
 using Atendente.Infrastructure.Persistencia.Seed;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
@@ -45,6 +46,19 @@ try
     var connectionStringPostgres = builder.Configuration.GetConnectionString("Postgres")
         ?? throw new InvalidOperationException(
             "ConnectionStrings:Postgres não configurada. Em desenvolvimento, use dotnet user-secrets.");
+
+    // Em produção a Api fica atrás de um proxy com HTTPS. O IP de quem chamou e o https chegam nos
+    // cabeçalhos X-Forwarded-*, aceitos só de dentro da rede do proxy (ProxyReverso:Rede, ex.: 172.30.0.0/24).
+    // Sem isso, todo login viria do IP do proxy e o limite de tentativas por IP valeria para todos juntos.
+    var redeDoProxy = builder.Configuration["ProxyReverso:Rede"] is { Length: > 0 } rede ? System.Net.IPNetwork.Parse(rede) : (System.Net.IPNetwork?)null;
+    if (redeDoProxy is { } redeConfiavel)
+    {
+        builder.Services.Configure<ForwardedHeadersOptions>(opcoes =>
+        {
+            opcoes.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            opcoes.KnownIPNetworks.Add(redeConfiavel);
+        });
+    }
 
     builder.Services.AddHealthChecks()
         .AddNpgSql(connectionStringPostgres, name: "postgres", tags: ["db"], timeout: TimeSpan.FromSeconds(3));
@@ -102,6 +116,11 @@ try
     builder.Services.AddOpenApi();
 
     var app = builder.Build();
+
+    if (redeDoProxy is not null)
+    {
+        app.UseForwardedHeaders();
+    }
 
     app.UseSerilogRequestLogging();
 

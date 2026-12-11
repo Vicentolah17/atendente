@@ -91,11 +91,32 @@ Objetivo duplo:
 
 - `Dockerfile` em dois estágios: o SDK do .NET compila e publica; a imagem final tem só o runtime do ASP.NET.
 - Imagem final Ubuntu chiseled (`aspnet:10.0-noble-chiseled-extra`): sem shell, sem gerenciador de pacotes e rodando como usuário sem privilégios. O `-extra` traz tzdata e ICU, necessários para o fuso de cada clínica.
-- Uma imagem só: a Api e os workers (fila de entrada, avisos à recepção, conversas inativas, retenção) rodam no mesmo processo.
+- Uma imagem só para a Api: ela e os workers (fila de entrada, avisos à recepção, conversas inativas, retenção) rodam no mesmo processo.
+- Alvo `migracoes` no mesmo Dockerfile: um migration bundle do EF Core que aplica no banco as migrations que faltam e termina. A Api não aplica migration ao subir.
 - Escuta HTTP na porta 8080. O HTTPS fica com o proxy na frente.
 - Nada de configuração secreta na imagem: banco, chave do JWT, chave da IA e segredos da Meta entram por variável de ambiente (`ConnectionStrings__Postgres`, `Autenticacao__ChaveDeAssinatura`, `Llm__ApiKey`, `WhatsApp__AppSecret` e assim por diante). Falta alguma obrigatória, a Api não sobe e sai com código 1.
 - As chaves do Data Protection ficam em `/var/lib/atendente/keys`, que precisa de um volume: sem ele, um novo contêiner não abre os tokens das clínicas gravados no banco.
-- O `.dockerignore` deixa de fora testes, documentação, `.git` e qualquer `.env` ou configuração de desenvolvimento.
+- O `.dockerignore` deixa de fora testes, documentação, `deploy/`, `.git` e qualquer `.env` ou configuração de desenvolvimento.
+
+### Produção
+
+Uma VPS Linux com Docker Compose (`deploy/compose.yaml`). O passo a passo do servidor entra no `docs/deploy.md` no fim da Fase 6.
+
+- **Caddy** na frente, único serviço com portas abertas (80 e 443). Pede e renova o certificado do domínio sozinho, redireciona HTTP para HTTPS e manda HSTS.
+- **migracoes** roda a cada `docker compose up`, depois que o banco está de pé. A Api só sobe se as migrations terminarem sem erro.
+- **api** sem porta publicada: só o Caddy chega nela, pela rede interna do compose (`172.30.0.0/24`). Os cabeçalhos `X-Forwarded-For` e `X-Forwarded-Proto` só são aceitos vindos dessa rede (`ProxyReverso:Rede`): assim a Api vê o IP de quem chamou, e o limite de tentativas de login por IP continua por IP.
+- **postgres** sem porta publicada, com os dados num volume.
+- Configuração toda no `deploy/.env` do servidor (modelo em `deploy/.env.example`, valores fictícios), que o git ignora. Falta alguma obrigatória, o compose nem sobe e diz qual.
+- Os preços da IA (`PrecosDaIa`) são obrigatórios no compose: sem eles o custo fica zerado e o limite de gasto diário não age.
+- Log do Docker limitado a 5 arquivos de 10 MB por serviço, para não encher o disco.
+
+### Backup
+
+- `deploy/backup.sh`, uma vez por dia pelo cron (`deploy/atendente-backup.cron`): `pg_dump` do banco e as chaves do Data Protection, juntos. O banco sem as chaves não abre os tokens das clínicas.
+- O dump é conferido (`pg_restore --list`) antes de valer como backup. Arquivos só legíveis pelo dono, guardados por 14 dias no servidor (`BACKUP_DIAS`).
+- Cópia fora do servidor com `rclone` (`BACKUP_REMOTO`), num remote do tipo crypt: o backup tem dados de pacientes e sai criptografado.
+- `deploy/restaurar-backup.sh` para a Api, restaura o banco e as chaves e sobe a Api de novo. Testado: o que foi gravado depois do backup some, o resto volta.
+- Pacientes apagados a pedido ou pela retenção continuam nos backups até eles expirarem (14 dias no servidor e o prazo do remoto).
 
 ## 4. Arquitetura em camadas
 
@@ -571,6 +592,14 @@ atendente/
   docker-compose.yml
   Dockerfile
   .dockerignore
+  .gitattributes
+  deploy/
+    compose.yaml
+    Caddyfile
+    .env.example
+    backup.sh
+    restaurar-backup.sh
+    atendente-backup.cron
   README.md
   .github/workflows/ci.yml
   docs/

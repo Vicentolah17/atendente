@@ -19,3 +19,5 @@ Dockerfile
 docker-compose*.yml
 README.md
 projeto-agentes-arquitetura-v2.txt
+**/.env
+deploy/

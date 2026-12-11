@@ -1,0 +1,18 @@
+# HTTPS automático: o Caddy pede e renova o certificado do domínio no Let's Encrypt.
+# O domínio precisa apontar (DNS tipo A) para o IP da VPS, com as portas 80 e 443 abertas.
+{
+	email {$EMAIL_ACME}
+}
+
+{$DOMINIO} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	# O Caddy manda X-Forwarded-For e X-Forwarded-Proto; a Api confia neles só vindos da rede interna.
+	reverse_proxy api:8080
+}

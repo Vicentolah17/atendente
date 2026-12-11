@@ -1,0 +1,112 @@
+# Produção numa VPS: Caddy (HTTPS) -> Api (com os workers) -> PostgreSQL.
+# No servidor, dentro desta pasta:
+#   cp .env.example .env    (e troque todos os valores)
+#   docker compose up -d --build
+# Cada deploy roda as migrations antes de a Api subir (serviço "migracoes").
+name: atendente
+
+x-logs: &logs
+  # Sem limite, o log do Docker cresce até encher o disco.
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env}
+    volumes:
+      # A partir do PostgreSQL 18 a imagem guarda os dados em /var/lib/postgresql/<versão>/docker
+      - postgres-data:/var/lib/postgresql
+    # Sem porta publicada: o banco só é alcançado de dentro da rede interna.
+    networks: [interna]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    <<: *logs
+
+  migracoes:
+    build:
+      context: ..
+      target: migracoes
+    image: atendente-migracoes:${VERSAO:-latest}
+    environment:
+      ConnectionStrings__Postgres: &banco "Host=postgres;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [interna]
+    restart: "no"
+    <<: *logs
+
+  api:
+    build:
+      context: ..
+      target: final
+    image: atendente-api:${VERSAO:-latest}
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Postgres: *banco
+      # Só a rede interna pode mandar X-Forwarded-*: é por ela que o Caddy chega.
+      ProxyReverso__Rede: 172.30.0.0/24
+      Autenticacao__ChaveDeAssinatura: ${JWT_CHAVE_DE_ASSINATURA:?defina JWT_CHAVE_DE_ASSINATURA no .env}
+      Llm__ApiKey: ${ANTHROPIC_API_KEY:?defina ANTHROPIC_API_KEY no .env}
+      WhatsApp__VerifyToken: ${WHATSAPP_VERIFY_TOKEN:?defina WHATSAPP_VERIFY_TOKEN no .env}
+      WhatsApp__AppSecret: ${WHATSAPP_APP_SECRET:?defina WHATSAPP_APP_SECRET no .env}
+      # O primeiro Admin, criado só se ainda não existe nenhum. Depois do primeiro login, pode esvaziar.
+      AdminInicial__Email: ${ADMIN_INICIAL_EMAIL:-}
+      AdminInicial__Senha: ${ADMIN_INICIAL_SENHA:-}
+      # Preço do modelo padrão por milhão de tokens. Sem ele o custo fica zerado e o limite de gasto diário não age.
+      PrecosDaIa__Modelos__claude-haiku-5-5__EntradaPorMilhao: ${PRECO_IA_ENTRADA_POR_MILHAO:?defina os preços da IA no .env}
+      PrecosDaIa__Modelos__claude-haiku-5-5__SaidaPorMilhao: ${PRECO_IA_SAIDA_POR_MILHAO:?defina os preços da IA no .env}
+      PrecosDaIa__Modelos__claude-haiku-5-5__LeituraDoCachePorMilhao: ${PRECO_IA_LEITURA_DO_CACHE_POR_MILHAO:?defina os preços da IA no .env}
+      PrecosDaIa__Modelos__claude-haiku-5-5__EscritaNoCachePorMilhao: ${PRECO_IA_ESCRITA_NO_CACHE_POR_MILHAO:?defina os preços da IA no .env}
+    volumes:
+      # As chaves que abrem os tokens das clínicas: entram no backup junto com o banco.
+      - chaves:/var/lib/atendente/keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migracoes:
+        condition: service_completed_successfully
+    networks: [interna]
+    <<: *logs
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
+      EMAIL_ACME: ${EMAIL_ACME:?defina EMAIL_ACME no .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados do Let's Encrypt: perder isso só faz o Caddy pedir de novo.
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [api]
+    networks: [interna]
+    <<: *logs
+
+networks:
+  interna:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  postgres-data:
+  chaves:
+  caddy-data:
+  caddy-config:
