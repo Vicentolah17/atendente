@@ -110,6 +110,27 @@ public sealed class SolicitacaoAgendamento : IPertenceAClinica
         AtualizadaEm = agora.ToUniversalTime();
     }
 
+    /// <summary>A recepção combinou o horário com o paciente. Só um pedido pendente pode ser confirmado.</summary>
+    public void Confirmar(DateTimeOffset agora) => Concluir(StatusSolicitacao.Confirmada, agora);
+
+    /// <summary>O pedido não vai acontecer: o paciente desistiu ou a recepção não conseguiu marcar.</summary>
+    public void Cancelar(DateTimeOffset agora) => Concluir(StatusSolicitacao.Cancelada, agora);
+
+    /// <summary>
+    /// Confirmado ou cancelado, o pedido não volta atrás: se o paciente mudar de ideia, o agente
+    /// registra um pedido novo.
+    /// </summary>
+    private void Concluir(StatusSolicitacao status, DateTimeOffset agora)
+    {
+        if (Status != StatusSolicitacao.Pendente)
+        {
+            throw new InvalidOperationException($"Só um pedido pendente pode ficar {status}; este está {Status}.");
+        }
+
+        Status = status;
+        AtualizadaEm = agora.ToUniversalTime();
+    }
+
     private static string LimparProcedimento(string procedimento)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(procedimento);

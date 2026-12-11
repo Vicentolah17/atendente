@@ -126,6 +126,71 @@ public class SolicitacaoAgendamentoTests
         Assert.Equal(StatusSolicitacao.Pendente, solicitacao.Status);
     }
 
+    [Fact]
+    public void Confirmar_Pendente_FicaConfirmada()
+    {
+        var solicitacao = Pendente();
+
+        solicitacao.Confirmar(Agora.AddHours(1));
+
+        Assert.Equal(StatusSolicitacao.Confirmada, solicitacao.Status);
+        Assert.Equal(Agora.AddHours(1), solicitacao.AtualizadaEm);
+    }
+
+    [Fact]
+    public void Cancelar_Pendente_FicaCancelada()
+    {
+        var solicitacao = Pendente();
+
+        solicitacao.Cancelar(Agora.AddHours(1));
+
+        Assert.Equal(StatusSolicitacao.Cancelada, solicitacao.Status);
+        Assert.Equal(Agora.AddHours(1), solicitacao.AtualizadaEm);
+    }
+
+    [Theory]
+    [InlineData(StatusSolicitacao.Confirmada, StatusSolicitacao.Confirmada)]
+    [InlineData(StatusSolicitacao.Confirmada, StatusSolicitacao.Cancelada)]
+    [InlineData(StatusSolicitacao.Cancelada, StatusSolicitacao.Confirmada)]
+    [InlineData(StatusSolicitacao.Cancelada, StatusSolicitacao.Cancelada)]
+    public void Concluir_JaConcluida_LancaENaoMuda(StatusSolicitacao primeiro, StatusSolicitacao depois)
+    {
+        var solicitacao = Pendente();
+        Concluir(solicitacao, primeiro, Agora.AddHours(1));
+
+        Assert.Throws<InvalidOperationException>(() => Concluir(solicitacao, depois, Agora.AddHours(2)));
+
+        Assert.Equal(primeiro, solicitacao.Status);
+        Assert.Equal(Agora.AddHours(1), solicitacao.AtualizadaEm);
+    }
+
+    [Fact]
+    public void AlterarPreferencia_Confirmada_Lanca()
+    {
+        var solicitacao = Pendente();
+        solicitacao.Confirmar(Agora.AddHours(1));
+
+        Assert.Throws<InvalidOperationException>(() => solicitacao.AlterarPreferencia(Terca, PeriodoDoDia.Noite, null, Agora.AddHours(2)));
+    }
+
+    private static SolicitacaoAgendamento Pendente()
+    {
+        var (paciente, conversa) = Atendimento();
+        return SolicitacaoAgendamento.Criar(paciente, conversa, "Avaliação", Terca, PeriodoDoDia.Manha, null, Agora);
+    }
+
+    private static void Concluir(SolicitacaoAgendamento solicitacao, StatusSolicitacao status, DateTimeOffset agora)
+    {
+        if (status == StatusSolicitacao.Confirmada)
+        {
+            solicitacao.Confirmar(agora);
+        }
+        else
+        {
+            solicitacao.Cancelar(agora);
+        }
+    }
+
     private static (Paciente Paciente, Conversa Conversa) Atendimento(string telefone = "5563900000001")
     {
         var paciente = Paciente.Registrar(telefone, OrigemContato.WhatsApp, Agora);

@@ -24,6 +24,10 @@ internal sealed class SolicitacaoAgendamentoConfiguration : IEntityTypeConfigura
         builder.Property(s => s.Periodo).HasConversion<string>().HasMaxLength(10);
         builder.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
 
+        // A recepção confirma enquanto o agente pode estar mudando a preferência do mesmo pedido:
+        // com a coluna xmin, quem gravar por último sobre um dado velho recebe conflito.
+        builder.Property<uint>("Versao").IsRowVersion();
+
         // A recepção lista os pedidos da clínica por status, os mais antigos primeiro.
         builder.HasIndex(s => new { s.ClinicaId, s.Status, s.CriadaEm });
 

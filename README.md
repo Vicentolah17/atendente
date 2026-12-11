@@ -6,7 +6,7 @@ Multi-tenant WhatsApp assistant for healthcare clinics, built with C# and .NET 1
 
 Each clinic gets a dedicated number on the official **WhatsApp Cloud API** and an AI agent that answers patients 24/7: it qualifies the lead, looks up the clinic's own procedures, prices and opening hours through tools (it never makes up a price), records appointment requests and hands the conversation over to the clinic's staff when a human is needed.
 
-> **Status:** in development. Phases 0 to 4 are done; phase 5 (admin API and LGPD) is in progress. See the [roadmap](#roadmap).
+> **Status:** in development. Phases 0 to 5 are done; phase 6 (production) is next. See the [roadmap](#roadmap).
 
 ## Tech stack
 
@@ -212,6 +212,13 @@ Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 
    curl http://localhost:5052/clinicas/CLINIC_ID/relatorios-mensais/2026/11 -H "Authorization: Bearer YOUR_TOKEN"
    ```
 
+   The front desk agrees on a time with the patient and then confirms (or cancels) the pending request the agent recorded:
+
+   ```bash
+   curl "http://localhost:5052/clinicas/CLINIC_ID/solicitacoes?status=Pendente" -H "Authorization: Bearer YOUR_TOKEN"
+   curl -X POST http://localhost:5052/clinicas/CLINIC_ID/solicitacoes/REQUEST_ID/confirmar -H "Authorization: Bearer YOUR_TOKEN"
+   ```
+
    Deleting a patient's data on request (LGPD) removes the patient, the conversation, messages, requests and handoffs for good; only aggregate numbers stay. Each clinic also has a retention period (12 months by default) after which a background job deletes inactive patients:
 
    ```bash
@@ -238,7 +245,7 @@ dotnet test
 | 2. Multi-tenant | Clinics, tenant isolation with filters and interceptor, isolation tests | Done |
 | 3. Brain | Claude integration, layered prompt, agent tools, history, token cost | Done |
 | 4. Handoff and scheduling | Appointment requests, human handoff, front desk notification | Done |
-| 5. Admin and LGPD | JWT admin API, monthly report, data retention and deletion, usage limits | In progress |
+| 5. Admin and LGPD | JWT admin API, monthly report, data retention and deletion, usage limits | Done |
 | 6. Production | Docker image, deploy, backups, operational alerts | Planned |
 
 ## Documentation

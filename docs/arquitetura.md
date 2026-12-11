@@ -394,7 +394,7 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
 - O pedido é gravado como Pendente. A conversa vai para AgendamentoSolicitado e o paciente para a etapa AgendamentoSolicitado do funil.
 - Um paciente tem no máximo um pedido pendente por procedimento. Pedir de novo o mesmo procedimento com outro dia ou período atualiza o pedido; pedir igual não muda nada. Procedimento diferente é outro pedido.
 - Como as outras ferramentas, o pedido é gravado no fim do atendimento, junto com a resposta. Se o envio falhar, nada fica gravado e a nova tentativa refaz o pedido.
-- A confirmação e o cancelamento pela recepção entram com a API administrativa (Fase 5).
+- A recepção combina o horário com o paciente fora do sistema e depois confirma ou cancela o pedido pela API (seção 10, Pedidos de agendamento).
 
 ## 10. Segurança e LGPD
 
@@ -493,7 +493,7 @@ O Admin e a própria clínica cadastram: preço e horário mudam, e quem sabe é
 
 #### Consultas
 
-Só leitura, para o Admin e a própria clínica. É por aqui que a recepção vê os leads, lê a conversa antes de assumir um handoff e confere os pedidos de agendamento.
+Para o Admin e a própria clínica, quase tudo só leitura. É por aqui que a recepção vê os leads, lê a conversa antes de assumir um handoff e confere os pedidos de agendamento.
 
 | Rota | Ordem | Filtro |
 |---|---|---|
@@ -510,6 +510,19 @@ Só leitura, para o Admin e a própria clínica. É por aqui que a recepção v�
 - A resposta traz `itens`, `numeroDaPagina`, `tamanho`, `total` e `totalDePaginas`. A ordem sempre desempata pelo id, para um item não aparecer em duas páginas.
 - Conversas, solicitações e handoffs trazem o paciente resumido (id, telefone e nome), para a lista não precisar de uma chamada por linha.
 - Paciente, conversa ou mensagem de outra clínica volta 404: o filtro global do EF Core esconde tudo que não é da clínica da rota.
+
+#### Pedidos de agendamento
+
+| Rota | O que faz |
+|---|---|
+| `POST /clinicas/{id}/solicitacoes/{solicitacaoId}/confirmar` | A recepção combinou o horário com o paciente. |
+| `POST /clinicas/{id}/solicitacoes/{solicitacaoId}/cancelar` | O pedido não vai acontecer: o paciente desistiu ou não houve horário. |
+
+- Para o Admin e a própria clínica. As duas devolvem o pedido atualizado, com o paciente resumido.
+- Só um pedido pendente é confirmado ou cancelado. Depois disso ele não volta atrás (409): se o paciente mudar de ideia, o agente registra um pedido novo.
+- O pedido tem controle de concorrência (`xmin`). Se o agente mudar a preferência do paciente no mesmo instante, quem grava por último recebe conflito: a recepção recebe 409 e confere de novo antes de decidir, e o agente tenta de novo pela fila.
+- O pedido guarda só a preferência do paciente; o horário combinado fica com a agenda da clínica. O sistema não avisa o paciente: a recepção já falou com ele.
+- Os status dos meses já fechados no relatório não mudam (seção 11).
 - Limites diários de mensagens por paciente e de gasto com a IA por clínica (seção 5, Limites de uso).
 - Prompt injection: as ferramentas só leem dados do tenant atual, nenhuma ferramenta executa ação destrutiva e a resposta tem tamanho máximo.
 
