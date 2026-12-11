@@ -64,6 +64,8 @@ services:
       # O primeiro Admin, criado só se ainda não existe nenhum. Depois do primeiro login, pode esvaziar.
       AdminInicial__Email: ${ADMIN_INICIAL_EMAIL:-}
       AdminInicial__Senha: ${ADMIN_INICIAL_SENHA:-}
+      Alertas__TelegramTokenDoBot: ${TELEGRAM_TOKEN_DO_BOT:-}
+      Alertas__TelegramChatId: ${TELEGRAM_CHAT_ID:-}
       # Preço do modelo padrão por milhão de tokens. Sem ele o custo fica zerado e o limite de gasto diário não age.
       PrecosDaIa__Modelos__claude-haiku-5-5__EntradaPorMilhao: ${PRECO_IA_ENTRADA_POR_MILHAO:?defina os preços da IA no .env}
       PrecosDaIa__Modelos__claude-haiku-5-5__SaidaPorMilhao: ${PRECO_IA_SAIDA_POR_MILHAO:?defina os preços da IA no .env}

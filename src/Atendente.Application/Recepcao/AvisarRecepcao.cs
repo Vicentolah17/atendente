@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Atendente.Application.Operacao;
 using Atendente.Application.Persistencia;
 using Atendente.Application.Uso;
 using Atendente.Application.WhatsApp;
@@ -25,6 +26,7 @@ public sealed partial class AvisarRecepcao(
     IWhatsAppGateway whatsApp,
     ContadorDeUso contador,
     TimeProvider relogio,
+    IAlertasDoOperador alertas,
     ILogger<AvisarRecepcao> logger) : IAvisarRecepcao
 {
     public const string NomeDoTemplate = "aviso_de_handoff";
@@ -66,6 +68,13 @@ public sealed partial class AvisarRecepcao(
             handoff.RegistrarRecepcaoSemTelefone();
             await banco.SaveChangesAsync(CancellationToken.None);
             logger.LogWarning("Handoff {HandoffId} sem aviso: a clínica não informou o WhatsApp da recepção", handoffId);
+            alertas.Alertar(new Alerta(
+                TipoDeAlerta.RecepcaoNaoAvisada,
+                clinica.Id,
+                "A clínica não informou o WhatsApp da recepção: os handoffs não geram aviso. Cadastre o telefone da recepção.")
+            {
+                Agrupador = "sem-telefone",
+            });
             return;
         }
 
@@ -78,6 +87,13 @@ public sealed partial class AvisarRecepcao(
             handoff.RegistrarFalhaNoAvisoARecepcao(agora, "A clínica não tem número de WhatsApp para enviar o aviso.", politica, definitiva: true);
             await banco.SaveChangesAsync(CancellationToken.None);
             logger.LogError("Handoff {HandoffId} sem aviso: a clínica não tem número de WhatsApp", handoffId);
+            alertas.Alertar(new Alerta(
+                TipoDeAlerta.RecepcaoNaoAvisada,
+                clinica.Id,
+                $"Handoff {handoffId} sem aviso: a clínica não tem número de WhatsApp para enviar.")
+            {
+                Agrupador = "sem-numero",
+            });
             return;
         }
 
@@ -97,6 +113,10 @@ public sealed partial class AvisarRecepcao(
             if (handoff.AvisoARecepcao == SituacaoAvisoRecepcao.Falhou)
             {
                 logger.LogError(ex, "A recepção não foi avisada do handoff {HandoffId}: {Tentativas} tentativas", handoffId, handoff.TentativasDeAvisoARecepcao);
+                alertas.Alertar(new Alerta(
+                    TipoDeAlerta.RecepcaoNaoAvisada,
+                    clinica.Id,
+                    $"Handoff {handoffId}: o aviso à recepção falhou {handoff.TentativasDeAvisoARecepcao} vez(es) e não será mais tentado. {Alerta.DescreverErro(ex)}"));
             }
             else
             {

@@ -1,5 +1,6 @@
 using Atendente.Application;
 using Atendente.Application.Mensageria;
+using Atendente.Application.Operacao;
 using Atendente.Application.Persistencia;
 using Atendente.Domain.Mensageria;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,7 @@ public class AtualizarStatusMensagemTests(ApiComPostgresFactory postgres)
         await Executar(fila, new StatusRecebido(wamid, StatusEntrega.Entregue, Erro: null));
 
         Assert.Equal(StatusEntrega.Entregue, (await Buscar(fila, wamid)).StatusEntrega);
+        Assert.Empty(fila.Alertas.Recebidos);
     }
 
     [Fact]
@@ -32,6 +34,13 @@ public class AtualizarStatusMensagemTests(ApiComPostgresFactory postgres)
         var mensagem = await Buscar(fila, wamid);
         Assert.Equal(StatusEntrega.Falhou, mensagem.StatusEntrega);
         Assert.Equal("131026 Message undeliverable", mensagem.ErroEntrega);
+
+        var alerta = Assert.Single(fila.Alertas.Recebidos);
+        Assert.Equal(TipoDeAlerta.FalhaNaEntrega, alerta.Tipo);
+        Assert.Equal(fila.ClinicaId, alerta.ClinicaId);
+        Assert.Contains(wamid, alerta.Detalhe, StringComparison.Ordinal);
+        Assert.Contains("131026 Message undeliverable", alerta.Detalhe, StringComparison.Ordinal);
+        Assert.DoesNotContain("Oi", alerta.Detalhe, StringComparison.Ordinal);
     }
 
     [Fact]

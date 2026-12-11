@@ -109,6 +109,7 @@ Uma VPS Linux com Docker Compose (`deploy/compose.yaml`). O passo a passo do ser
 - Configuração toda no `deploy/.env` do servidor (modelo em `deploy/.env.example`, valores fictícios), que o git ignora. Falta alguma obrigatória, o compose nem sobe e diz qual.
 - Os preços da IA (`PrecosDaIa`) são obrigatórios no compose: sem eles o custo fica zerado e o limite de gasto diário não age.
 - Log do Docker limitado a 5 arquivos de 10 MB por serviço, para não encher o disco.
+- Alertas ao operador pelo Telegram (`TELEGRAM_TOKEN_DO_BOT` e `TELEGRAM_CHAT_ID`), seção 11.
 
 ### Backup
 
@@ -308,8 +309,8 @@ A tabela fica no código em `MaquinaDeEstadosDaConversa`. A `Conversa` só muda 
 - Erro na IA ou na Meta: nova tentativa com espera crescente.
 - Esgotadas as tentativas: o paciente recebe uma mensagem fixa de que a resposta já vem, o handoff é aberto e o operador recebe alerta.
 - Falha definitiva sem esperar as tentativas: a IA recusou, parou por limite de tokens, terminou sem texto ou passou do limite de chamadas de ferramentas. Tentar de novo daria o mesmo resultado, então o grupo sai da fila na hora.
-- A mensagem fixa é enviada depois de a falha estar gravada, num escopo novo, e entra na conversa e no uso da clínica. Se ela também falhar, fica só o log de erro.
-- A falha definitiva abre o handoff (origem: falha no atendimento) antes de enviar a mensagem fixa: mesmo que a mensagem não saia, a equipe fica com a conversa. O erro vai para o log e para `MensagemEntrada`. O aviso para a recepção sai por template, como em qualquer handoff, e o alerta ao operador entra na Fase 6.
+- A mensagem fixa é enviada depois de a falha estar gravada, num escopo novo, e entra na conversa e no uso da clínica. Se ela também falhar, vai para o log e o operador recebe o alerta de paciente sem resposta.
+- A falha definitiva abre o handoff (origem: falha no atendimento) antes de enviar a mensagem fixa: mesmo que a mensagem não saia, a equipe fica com a conversa. O erro vai para o log e para `MensagemEntrada`. O aviso para a recepção sai por template, como em qualquer handoff, e o operador recebe alerta (seção 11).
 
 ### Atendimento pelo agente
 
@@ -407,8 +408,8 @@ Como funcionam (`LoopDeFerramentas` e as ferramentas, na Application):
   Responda ao paciente pelo número principal da clínica.
   ```
 
-- Falha de envio: nova tentativa com espera que dobra (padrão: 30 segundos, até 5 tentativas). Erro que não muda tentando de novo (template inexistente, pausado, desativado ou com variáveis erradas) encerra o aviso como falhou na hora. O erro fica no handoff e no log.
-- Clínica sem telefone da recepção: o aviso fica como sem telefone, com alerta no log. O paciente não é afetado em nenhum caso.
+- Falha de envio: nova tentativa com espera que dobra (padrão: 30 segundos, até 5 tentativas). Erro que não muda tentando de novo (template inexistente, pausado, desativado ou com variáveis erradas) encerra o aviso como falhou na hora. O erro fica no handoff e no log, e o operador recebe alerta quando o aviso desiste.
+- Clínica sem telefone da recepção: o aviso fica como sem telefone, com log e alerta ao operador. O paciente não é afetado em nenhum caso.
 - O template não é gravado como mensagem da conversa: o histórico é só entre o paciente e a clínica. Ele conta no uso mensal como mensagem de utilidade.
 - Ajustes na seção `AvisosDaRecepcao` (intervalo de consulta, tentativas, espera inicial e tempo limite do envio), todos com valor padrão.
 
@@ -561,9 +562,28 @@ Para o Admin e a própria clínica, quase tudo só leitura. É por aqui que a re
 ## 11. Observabilidade e relatórios
 
 - Log estruturado com `ClinicaId`, `ConversaId` e `wamid` em todas as linhas.
-- Alerta para o operador em falha de envio, fila travada ou gasto acima do limite.
+- Alerta para o operador em falha de envio, fila travada ou gasto acima do limite (abaixo, Alertas ao operador).
 - Métricas por clínica: conversas, leads, agendamentos solicitados, handoffs, tempo médio de resposta, mensagens por categoria e custo de IA.
 - Relatório mensal por clínica gerado a partir desses dados.
+
+#### Alertas ao operador
+
+Mensagem do bot do Telegram para o operador da plataforma quando algo precisa de gente olhando. Configuração na seção `Alertas`: o token do bot e o `chat_id` da conversa do operador com ele, os dois juntos ou nenhum (a Api não sobe com só um). Sem o bot configurado, os alertas vão só para o log, como aviso.
+
+| Alerta | Quando |
+|---|---|
+| Falha no atendimento | Um grupo de mensagens saiu da fila sem resposta da IA (tentativas esgotadas ou falha definitiva). |
+| Paciente sem resposta | Nem a mensagem fixa de falha foi enviada. |
+| Mensagem não entregue | A Meta avisou, pelo webhook de status, que uma mensagem enviada falhou. |
+| Recepção não avisada | O aviso de handoff desistiu, a clínica não tem número de WhatsApp ou não informou o telefone da recepção. |
+| Fila travada | Mensagens de pacientes ou avisos à recepção esperando mais que `FilaTravadaDepoisDe` (padrão 10 minutos) além da hora marcada. Conferido a cada `IntervaloDeVerificacao` (padrão 5 minutos), em todas as clínicas. |
+| Limite de gasto | A clínica chegou ao gasto diário com a IA. Um alerta por clínica e por dia. |
+
+- O alerta leva o tipo, o nome e o id da clínica, um detalhe técnico (tipo da exceção e o começo da mensagem, sem pilha) e a hora em UTC. Nunca dado de paciente: nem nome, nem telefone, nem o que ele escreveu.
+- O envio fica fora do atendimento: o alerta entra numa fila em memória e um worker manda. Telegram fora do ar não atrasa nem derruba o atendimento; o alerta que não sai vai para o log.
+- O mesmo problema (tipo, clínica e o que separa um caso do outro) fica em silêncio por `SilencioEntreAlertasIguais` (padrão 30 minutos) depois de alertado, para uma pane não virar centenas de mensagens. Fila e silêncio são só em memória: se a Api reiniciar com o problema ainda lá, ele é alertado de novo.
+- O token vai na URL da Bot API, por isso o cliente HTTP do Telegram não grava log de requisição.
+- O verificador de fila travada roda dentro da Api: pega worker parado, não a Api fora do ar. Para isso, um monitor externo no `/health` (no `docs/deploy.md`).
 
 #### Relatório mensal
 

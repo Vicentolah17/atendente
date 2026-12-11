@@ -2,11 +2,13 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Atendente.Application;
 using Atendente.Application.Mensageria;
+using Atendente.Application.Operacao;
 using Atendente.Application.Tenancy;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.WhatsApp.Webhook;
+using Atendente.Integration.Tests.Operacao;
 using Atendente.Integration.Tests.WhatsApp;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
@@ -23,9 +25,10 @@ internal sealed class FilaDeTeste
 {
     public static readonly DateTimeOffset Inicio = new(2026, 12, 8, 14, 30, 0, TimeSpan.Zero);
 
-    private FilaDeTeste(ServiceProvider servicos, RelogioDeTeste relogio, CasoDeUsoFalso casoDeUso, Guid clinicaId)
+    private FilaDeTeste(ServiceProvider servicos, RelogioDeTeste relogio, CasoDeUsoFalso casoDeUso, AlertasDeTeste alertas, Guid clinicaId)
     {
         Servicos = servicos;
+        Alertas = alertas;
         ClinicaId = clinicaId;
         Relogio = relogio;
         CasoDeUso = casoDeUso;
@@ -36,6 +39,9 @@ internal sealed class FilaDeTeste
     public RelogioDeTeste Relogio { get; }
 
     public CasoDeUsoFalso CasoDeUso { get; }
+
+    /// <summary>Os alertas ao operador disparados pelo código, guardados no lugar de enviados.</summary>
+    public AlertasDeTeste Alertas { get; }
 
     public Guid ClinicaId { get; }
 
@@ -60,6 +66,7 @@ internal sealed class FilaDeTeste
 
         var relogio = new RelogioDeTeste(Inicio);
         var casoDeUso = new CasoDeUsoFalso();
+        var alertas = new AlertasDeTeste();
 
         var services = new ServiceCollection().AddLogging();
         services.AddApplication();
@@ -69,12 +76,13 @@ internal sealed class FilaDeTeste
             new ConfigurationBuilder().AddInMemoryCollection(configuracao).Build(),
             connectionString);
         services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
+        services.AddSingleton<IAlertasDoOperador>(alertas);
         configurar?.Invoke(services);
 
         var provider = services.BuildServiceProvider();
         var clinicaId = await ClinicasDeTeste.CadastrarAsync(provider, WebhookDeTeste.PhoneNumberId);
 
-        return new FilaDeTeste(provider, relogio, casoDeUso, clinicaId);
+        return new FilaDeTeste(provider, relogio, casoDeUso, alertas, clinicaId);
     }
 
     /// <summary>Escopo com uma clínica definida (a de teste, se nenhuma for dada), para ler e gravar dados dela.</summary>

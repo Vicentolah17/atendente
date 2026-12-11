@@ -1,6 +1,7 @@
 using Atendente.Application.Acesso;
 using Atendente.Application.Ia;
 using Atendente.Application.Mensageria;
+using Atendente.Application.Operacao;
 using Atendente.Application.Persistencia;
 using Atendente.Application.Uso;
 using Atendente.Application.WhatsApp;
@@ -9,6 +10,7 @@ using Atendente.Infrastructure.Conversas;
 using Atendente.Infrastructure.Ia;
 using Atendente.Infrastructure.Ia.Anthropic;
 using Atendente.Infrastructure.Mensageria;
+using Atendente.Infrastructure.Operacao;
 using Atendente.Infrastructure.Persistencia;
 using Atendente.Infrastructure.Persistencia.Seed;
 using Atendente.Infrastructure.Persistencia.Tenancy;
@@ -85,6 +87,33 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<ConversasInativasOptions>, ConversasInativasOptionsValidator>();
         services.AddSingleton<VerificadorDeConversasInativas>();
         services.AddHostedService<WorkerDeConversasInativas>();
+
+        // Alertas ao operador: fila em memória, enviados pelo Telegram (ou só para o log, sem o bot configurado).
+        services.AddOptions<AlertasOptions>()
+            .Bind(configuration.GetSection(AlertasOptions.Secao))
+            .Validate(
+                o => string.IsNullOrWhiteSpace(o.TelegramTokenDoBot) == string.IsNullOrWhiteSpace(o.TelegramChatId),
+                "Configure Alertas:TelegramTokenDoBot e Alertas:TelegramChatId juntos, ou nenhum dos dois.")
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AlertasOptions>, AlertasOptionsValidator>();
+        services.AddSingleton<AlertasDoOperador>();
+        services.AddSingleton<IAlertasDoOperador>(s => s.GetRequiredService<AlertasDoOperador>());
+        services.AddHttpClient<CanalDeAlertasPeloTelegram>(client =>
+            {
+                client.BaseAddress = new Uri("https://api.telegram.org/");
+                client.Timeout = TimeSpan.FromSeconds(15);
+            })
+            // Os logs de requisição gravariam a URL, que leva o token do bot.
+            .RemoveAllLoggers();
+        services.AddTransient<CanalDeAlertasNoLog>();
+        services.AddTransient<ICanalDeAlertas>(s =>
+            s.GetRequiredService<IOptions<AlertasOptions>>().Value.TelegramConfigurado
+                ? s.GetRequiredService<CanalDeAlertasPeloTelegram>()
+                : s.GetRequiredService<CanalDeAlertasNoLog>());
+        services.AddSingleton<EnviadorDeAlertas>();
+        services.AddHostedService(s => s.GetRequiredService<EnviadorDeAlertas>());
+        services.AddSingleton<VerificadorDaOperacao>();
+        services.AddHostedService<WorkerDaOperacao>();
 
         // LGPD: apaga os pacientes cujo prazo de retenção venceu.
         services.AddOptions<RetencaoOptions>()

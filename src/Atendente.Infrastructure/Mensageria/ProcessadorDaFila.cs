@@ -1,5 +1,6 @@
 using Atendente.Application.Ia;
 using Atendente.Application.Mensageria;
+using Atendente.Application.Operacao;
 using Atendente.Application.Tenancy;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure.Persistencia;
@@ -19,6 +20,7 @@ public sealed class ProcessadorDaFila(
     IServiceScopeFactory escopos,
     TimeProvider relogio,
     IOptions<FilaOptions> opcoes,
+    IAlertasDoOperador alertas,
     ILogger<ProcessadorDaFila> logger)
 {
     /// <summary>
@@ -49,6 +51,7 @@ public sealed class ProcessadorDaFila(
 
         List<MensagemRecebida>? recebidas = null;
         var falhouDeVez = false;
+        Exception? erro = null;
         try
         {
             recebidas = grupo.Select(m => NotificacaoWebhook.LerMensagem(m.PayloadBruto)).ToList();
@@ -67,6 +70,8 @@ public sealed class ProcessadorDaFila(
         }
         catch (Exception ex)
         {
+            erro = ex;
+
             // O grupo falha junto: na próxima tentativa, as mensagens voltam a ser respondidas de uma vez.
             // A IA recusou ou se perdeu nas ferramentas: tentar de novo dá o mesmo resultado.
             var definitiva = ex is FalhaNaIaException { Transitoria: false };
@@ -94,9 +99,17 @@ public sealed class ProcessadorDaFila(
         await fila.SalvarAsync(CancellationToken.None);
 
         // Depois de gravar a falha: se o aviso der errado, o grupo não volta para a fila.
-        if (falhouDeVez && recebidas is not null)
+        if (falhouDeVez)
         {
-            await AvisarFalhaAsync(clinicaId, recebidas);
+            alertas.Alertar(new Alerta(
+                TipoDeAlerta.FalhaNoAtendimento,
+                clinicaId,
+                $"{grupo.Count} mensagem(ns) saíram da fila sem resposta da IA, depois de {grupo.Max(m => m.Tentativas)} tentativa(s). {Alerta.DescreverErro(erro!)}"));
+
+            if (recebidas is not null)
+            {
+                await AvisarFalhaAsync(clinicaId, recebidas);
+            }
         }
 
         return true;
@@ -118,6 +131,10 @@ public sealed class ProcessadorDaFila(
         catch (Exception ex)
         {
             logger.LogError(ex, "O paciente ficou sem resposta: a mensagem fixa de falha também não foi enviada");
+            alertas.Alertar(new Alerta(
+                TipoDeAlerta.PacienteSemResposta,
+                clinicaId,
+                $"Nem a mensagem fixa de falha foi enviada. {Alerta.DescreverErro(ex)}"));
         }
     }
 }

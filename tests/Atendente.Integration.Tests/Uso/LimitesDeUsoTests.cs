@@ -2,6 +2,7 @@ using Atendente.Application;
 using Atendente.Application.Agente;
 using Atendente.Application.Ia;
 using Atendente.Application.Mensageria;
+using Atendente.Application.Operacao;
 using Atendente.Application.Persistencia;
 using Atendente.Application.Uso;
 using Atendente.Application.WhatsApp;
@@ -91,6 +92,13 @@ public class LimitesDeUsoTests(ApiComPostgresFactory postgres)
         var banco = escopo.ServiceProvider.GetRequiredService<IAppDbContext>();
         Assert.Equal(EstadoConversa.AguardandoHumano, (await banco.Conversas.SingleAsync(Cancelamento)).Estado);
         Assert.True((await banco.Pacientes.SingleAsync(Cancelamento)).AceitouAvisoDePrivacidade);
+
+        var alerta = Assert.Single(fila.Alertas.Recebidos);
+        Assert.Equal(TipoDeAlerta.LimiteDeGasto, alerta.Tipo);
+        Assert.Equal(fila.ClinicaId, alerta.ClinicaId);
+        Assert.Equal("2026-12-08", alerta.Agrupador);
+        Assert.Equal(TimeSpan.FromDays(1), alerta.Silencio);
+        Assert.Contains("US$ 1.00", alerta.Detalhe, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -104,6 +112,7 @@ public class LimitesDeUsoTests(ApiComPostgresFactory postgres)
 
         Assert.Single(_ia.Pedidos);
         Assert.Empty(await Handoffs(fila));
+        Assert.Empty(fila.Alertas.Recebidos);
     }
 
     [Fact]

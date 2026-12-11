@@ -1,3 +1,6 @@
+using Atendente.Application.Ia;
+using Atendente.Application.Mensageria;
+using Atendente.Application.Operacao;
 using Atendente.Application.WhatsApp;
 using Atendente.Domain.Mensageria;
 using Atendente.Infrastructure.Mensageria;
@@ -107,6 +110,52 @@ public class ProcessadorDaFilaTests(ApiComPostgresFactory postgres)
     }
 
     [Fact]
+    public async Task ProcessarProximaAsync_FalhaDeVez_AlertaOOperadorSemOTextoDoPaciente()
+    {
+        var avisar = new AvisarFalhaFalso();
+        var fila = await FilaDeTeste.CriarAsync(postgres, configurar: s => s.AddSingleton<IAvisarFalhaNoAtendimento>(avisar));
+        await fila.EnfileirarAsync("Quero marcar uma consulta");
+        fila.CasoDeUso.FalharCom = new FalhaNaIaException("A IA recusou o pedido.", transitoria: false);
+
+        await Processador(fila).ProcessarProximaAsync(Cancelamento);
+
+        var alerta = Assert.Single(fila.Alertas.Recebidos);
+        Assert.Equal(TipoDeAlerta.FalhaNoAtendimento, alerta.Tipo);
+        Assert.Equal(fila.ClinicaId, alerta.ClinicaId);
+        Assert.Contains("FalhaNaIaException: A IA recusou o pedido.", alerta.Detalhe, StringComparison.Ordinal);
+        Assert.DoesNotContain("consulta", alerta.Detalhe, StringComparison.Ordinal);
+        Assert.Equal(1, avisar.Chamadas);
+    }
+
+    [Fact]
+    public async Task ProcessarProximaAsync_FalhaQueAindaVaiSerTentada_NaoAlerta()
+    {
+        var fila = await FilaDeTeste.CriarAsync(postgres);
+        await fila.EnfileirarAsync();
+        fila.CasoDeUso.FalharCom = new InvalidOperationException("falha");
+
+        await Processador(fila).ProcessarProximaAsync(Cancelamento);
+
+        Assert.Empty(fila.Alertas.Recebidos);
+    }
+
+    [Fact]
+    public async Task ProcessarProximaAsync_NemOAvisoDeFalhaSai_AlertaPacienteSemResposta()
+    {
+        var avisar = new AvisarFalhaFalso { FalharCom = new InvalidOperationException("WhatsApp fora do ar") };
+        var fila = await FilaDeTeste.CriarAsync(postgres, configurar: s => s.AddSingleton<IAvisarFalhaNoAtendimento>(avisar));
+        await fila.EnfileirarAsync();
+        fila.CasoDeUso.FalharCom = new FalhaNaIaException("A IA recusou o pedido.", transitoria: false);
+
+        await Processador(fila).ProcessarProximaAsync(Cancelamento);
+
+        Assert.Equal(
+            [TipoDeAlerta.FalhaNoAtendimento, TipoDeAlerta.PacienteSemResposta],
+            fila.Alertas.Recebidos.Select(a => a.Tipo));
+        Assert.Contains("WhatsApp fora do ar", fila.Alertas.DoTipo(TipoDeAlerta.PacienteSemResposta)[0].Detalhe, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ProcessarProximaAsync_FalhaDepoisSucesso_TerminaProcessadaNaSegundaTentativa()
     {
         var fila = await FilaDeTeste.CriarAsync(postgres);
@@ -194,5 +243,18 @@ public class ProcessadorDaFilaTests(ApiComPostgresFactory postgres)
         var reservadas = await escopo.ServiceProvider.GetRequiredService<FilaDeEntrada>()
             .ReservarProximoGrupoAsync(fila.Relogio.GetUtcNow(), TimeSpan.FromMinutes(5), Cancelamento);
         Assert.NotEmpty(reservadas);
+    }
+
+    private sealed class AvisarFalhaFalso : IAvisarFalhaNoAtendimento
+    {
+        public int Chamadas { get; private set; }
+
+        public Exception? FalharCom { get; init; }
+
+        public Task ExecutarAsync(IReadOnlyList<MensagemRecebida> mensagens, CancellationToken cancellationToken)
+        {
+            Chamadas++;
+            return FalharCom is null ? Task.CompletedTask : Task.FromException(FalharCom);
+        }
     }
 }

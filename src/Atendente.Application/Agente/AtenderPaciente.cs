@@ -1,6 +1,8 @@
+using System.Globalization;
 using Atendente.Application.Agente.Ferramentas;
 using Atendente.Application.Ia;
 using Atendente.Application.Mensageria;
+using Atendente.Application.Operacao;
 using Atendente.Application.Persistencia;
 using Atendente.Application.Uso;
 using Atendente.Application.WhatsApp;
@@ -30,6 +32,7 @@ public sealed class AtenderPaciente(
     LoopDeFerramentas loop,
     ContadorDeUso contador,
     LimitesDeUso limites,
+    IAlertasDoOperador alertas,
     TimeProvider relogio,
     ILogger<AtenderPaciente> logger) : IProcessarMensagemRecebida
 {
@@ -172,6 +175,17 @@ public sealed class AtenderPaciente(
         }
         else
         {
+            // Uma vez por clínica e dia: as conversas seguintes que batem no limite não geram outro alerta.
+            var limiteDoDia = clinica.Agente.GastoDiarioMaximoEmUsoUsd.ToString("0.00", CultureInfo.InvariantCulture);
+            alertas.Alertar(new Alerta(
+                TipoDeAlerta.LimiteDeGasto,
+                clinica.Id,
+                $"A clínica passou do limite de gasto diário com a IA (US$ {limiteDoDia}). Até o fim do dia no fuso dela, as conversas vão para a equipe.")
+            {
+                Agrupador = GastoDiario.DiaDe(clinica.HorarioLocal(agora)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                Silencio = TimeSpan.FromDays(1),
+            });
+
             // Antes do envio: mesmo que o aviso não saia, a equipe fica com a conversa.
             if (conversa.PodeTransferirParaHumano)
             {

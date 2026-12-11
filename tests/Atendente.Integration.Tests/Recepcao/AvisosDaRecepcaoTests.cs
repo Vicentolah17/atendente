@@ -1,4 +1,5 @@
 using Atendente.Application;
+using Atendente.Application.Operacao;
 using Atendente.Application.Recepcao;
 using Atendente.Application.WhatsApp;
 using Atendente.Domain.Atendimento;
@@ -69,6 +70,11 @@ public class AvisosDaRecepcaoTests(ApiComPostgresFactory postgres)
         Assert.Empty(_whatsApp.Templates);
         Assert.Equal(SituacaoAvisoRecepcao.SemTelefone, (await Handoff(fila, handoffId)).AvisoARecepcao);
         Assert.False(await Processador(fila).ProcessarProximoAsync(Cancelamento));
+
+        var alerta = Assert.Single(fila.Alertas.Recebidos);
+        Assert.Equal(TipoDeAlerta.RecepcaoNaoAvisada, alerta.Tipo);
+        Assert.Equal(fila.ClinicaId, alerta.ClinicaId);
+        Assert.Equal("sem-telefone", alerta.Agrupador);
     }
 
     [Fact]
@@ -88,6 +94,7 @@ public class AvisosDaRecepcaoTests(ApiComPostgresFactory postgres)
         Assert.Equal("A Meta não respondeu.", handoff.UltimoErroDoAvisoARecepcao);
         Assert.Equal(fila.Relogio.GetUtcNow() + opcoes.EsperaInicial, handoff.ProximoAvisoARecepcaoEm);
         Assert.False(await Processador(fila).ProcessarProximoAsync(Cancelamento));
+        Assert.Empty(fila.Alertas.Recebidos);
 
         _whatsApp.FalharTemplateCom = null;
         fila.Relogio.Avancar(opcoes.EsperaInicial);
@@ -113,6 +120,12 @@ public class AvisosDaRecepcaoTests(ApiComPostgresFactory postgres)
         Assert.Equal(SituacaoAvisoRecepcao.Falhou, handoff.AvisoARecepcao);
         Assert.Equal(1, handoff.TentativasDeAvisoARecepcao);
         Assert.Null(handoff.ProximoAvisoARecepcaoEm);
+
+        var alerta = Assert.Single(fila.Alertas.Recebidos);
+        Assert.Equal(TipoDeAlerta.RecepcaoNaoAvisada, alerta.Tipo);
+        Assert.Contains(handoffId.ToString(), alerta.Detalhe, StringComparison.Ordinal);
+        Assert.Contains("Template name does not exist", alerta.Detalhe, StringComparison.Ordinal);
+        Assert.DoesNotContain("Maria", alerta.Detalhe, StringComparison.Ordinal);
     }
 
     [Fact]

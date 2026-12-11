@@ -1,5 +1,6 @@
 using Atendente.Infrastructure.Conversas;
 using Atendente.Infrastructure.Mensageria;
+using Atendente.Infrastructure.Operacao;
 using Atendente.Infrastructure.Privacidade;
 using Atendente.Infrastructure.Recepcao;
 using Microsoft.AspNetCore.DataProtection;
@@ -51,6 +52,8 @@ public class ApiFactory : WebApplicationFactory<Program>
                 s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(WorkerDeConversasInativas)));
             services.Remove(services.Single(s =>
                 s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(WorkerDeRetencao)));
+            services.Remove(services.Single(s =>
+                s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(WorkerDaOperacao)));
 
             // Chaves só em memória: os testes não tocam nas chaves de verdade guardadas na máquina.
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());

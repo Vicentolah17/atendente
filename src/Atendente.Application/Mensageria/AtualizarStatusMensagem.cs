@@ -1,3 +1,4 @@
+using Atendente.Application.Operacao;
 using Atendente.Application.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -15,6 +16,7 @@ public interface IAtualizarStatusMensagem
 public sealed class AtualizarStatusMensagem(
     IAppDbContext contexto,
     TimeProvider relogio,
+    IAlertasDoOperador alertas,
     ILogger<AtualizarStatusMensagem> logger) : IAtualizarStatusMensagem
 {
     private const int MaximoDeTentativas = 3;
@@ -54,5 +56,13 @@ public sealed class AtualizarStatusMensagem(
         }
 
         logger.LogInformation("Mensagem {Wamid} agora está {Status}", status.Wamid, mensagem.StatusEntrega);
+
+        if (mensagem.StatusEntrega == Domain.Mensageria.StatusEntrega.Falhou)
+        {
+            alertas.Alertar(new Alerta(
+                TipoDeAlerta.FalhaNaEntrega,
+                mensagem.ClinicaId,
+                $"A Meta não entregou a mensagem {status.Wamid}: {mensagem.ErroEntrega ?? "sem detalhe"}"));
+        }
     }
 }

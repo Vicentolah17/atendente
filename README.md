@@ -247,6 +247,8 @@ The `atendente-keys` volume keeps the ASP.NET Data Protection keys that decrypt 
 
 For production, [`deploy/`](deploy/) has a Docker Compose stack for a single Linux VPS: Caddy with automatic HTTPS in front, a one-shot container that applies the EF Core migration bundle before the API starts, the API and PostgreSQL on an internal network, and daily backup and restore scripts for the database and the Data Protection keys.
 
+Operational alerts go to the operator through a Telegram bot (`Alertas__TelegramTokenDoBot` and `Alertas__TelegramChatId`): failed replies, undelivered messages, reception notices that gave up, stuck queues and clinics that hit their daily AI spend limit. Alerts never carry patient data, repeats of the same problem are muted for a while, and without a bot configured they only go to the log.
+
 ### Tests
 
 Docker must be running: the integration tests start a disposable PostgreSQL container with [Testcontainers](https://dotnet.testcontainers.org/) and apply the migrations to it.
