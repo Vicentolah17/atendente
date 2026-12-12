@@ -23,6 +23,8 @@ public class CadastroDeClinicasTests(ApiComPostgresFactory postgres)
             endereco = "Quadra Fictícia, 100",
             convenios = "Só particular",
             telefoneDaRecepcao = "+5563900000077",
+            formasDePagamento = "Pix e cartão",
+            telefonePrincipal = "+5563900000078",
         }, Cancelamento);
 
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
@@ -33,6 +35,8 @@ public class CadastroDeClinicasTests(ApiComPostgresFactory postgres)
         Assert.Equal("America/Araguaina", criada.GetProperty("fusoHorario").GetString());
         Assert.Equal("Só particular", criada.GetProperty("convenios").GetString());
         Assert.Equal("5563900000077", criada.GetProperty("telefoneDaRecepcao").GetString());
+        Assert.Equal("Pix e cartão", criada.GetProperty("formasDePagamento").GetString());
+        Assert.Equal("5563900000078", criada.GetProperty("telefonePrincipal").GetString());
         Assert.Empty(criada.GetProperty("numerosWhatsApp").EnumerateArray());
 
         var lida = await Ler(await admin.GetAsync(resposta.Headers.Location, Cancelamento));

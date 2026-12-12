@@ -452,6 +452,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("endereco");
 
+                    b.Property<string>("FormasDePagamento")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("formas_de_pagamento");
+
                     b.Property<string>("FusoHorario")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -484,6 +489,11 @@ namespace Atendente.Infrastructure.Persistencia.Migrations
                         .HasMaxLength(15)
                         .HasColumnType("character varying(15)")
                         .HasColumnName("telefone_recepcao");
+
+                    b.Property<string>("TelefonePrincipal")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)")
+                        .HasColumnName("telefone_principal");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Agente", "Atendente.Domain.Clinicas.Clinica.Agente#ConfiguracaoAgente", b1 =>
                         {

@@ -492,7 +492,7 @@ Ficam o uso mensal e os fechamentos dos meses, que são só números. O log regi
 | `GET /clinicas` | Admin | Lista as clínicas por nome. |
 | `POST /clinicas` | Admin | Cria a clínica, ativa. Nome e nicho obrigatórios; fuso vazio vira `America/Araguaina`. |
 | `GET /clinicas/{id}` | Admin e a própria clínica | Cadastro completo, configuração do agente e números (sem token). |
-| `PUT /clinicas/{id}` | Admin | Troca o cadastro inteiro: nome, nicho, fuso, endereço, convênios e telefone da recepção. O que vier vazio fica vazio. |
+| `PUT /clinicas/{id}` | Admin | Troca o cadastro inteiro: nome, nicho, fuso, endereço, convênios, formas de pagamento, telefone da recepção e telefone principal. O que vier vazio fica vazio. |
 | `PUT /clinicas/{id}/agente` | Admin | Configuração do agente: nome, tom, regras extras, modelo, limite de tokens, link do aviso de privacidade, agenda e limites de uso (mensagens por paciente e gasto com a IA por dia). |
 | `POST /clinicas/{id}/suspender` e `/reativar` | Admin | Clínica suspensa não é atendida: o webhook ignora as mensagens dela. |
 | `PUT /clinicas/{id}/retencao` | Admin | Prazo de retenção dos dados dos pacientes, de 1 a 120 meses (veja a seção 10). |

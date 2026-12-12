@@ -46,6 +46,16 @@ public sealed class SeedDeDesenvolvimento(
     // Nomes de convênio inventados: o repositório não cita empresas reais.
     public const string ConveniosDaFisioterapia = "Plano Saúde Fictício e Convênio Exemplo. Outros planos: só particular.";
 
+    public const string PagamentoDaEstetica =
+        "Pix, dinheiro e cartão de débito ou crédito. Pix com 5% de desconto. Crédito em até 3x sem juros.";
+
+    public const string PagamentoDaFisioterapia =
+        "Pix, dinheiro e cartão de débito ou crédito. Pacotes de sessões no crédito em até 6x sem juros.";
+
+    // Números que não existem: 9 seguido só de zeros, no DDD de Palmas.
+    public const string TelefonePrincipalDaEstetica = "5563900000001";
+    public const string TelefonePrincipalDaFisioterapia = "5563900000002";
+
     public static readonly ConfiguracaoAgente AgenteDaEstetica = ConfiguracaoAgente.Criar(
         nomeDoAgente: "Lia",
         tom: "Acolhedor e leve, com no máximo um emoji por mensagem.",
@@ -69,6 +79,8 @@ public sealed class SeedDeDesenvolvimento(
         GarantirAgente(fisioterapia, AgenteDaFisioterapia);
         GarantirConvenios(estetica, ConveniosDaEstetica);
         GarantirConvenios(fisioterapia, ConveniosDaFisioterapia);
+        GarantirPagamentoETelefone(estetica, PagamentoDaEstetica, TelefonePrincipalDaEstetica);
+        GarantirPagamentoETelefone(fisioterapia, PagamentoDaFisioterapia, TelefonePrincipalDaFisioterapia);
 
         if (numeroDeTeste is not null)
         {
@@ -153,6 +165,19 @@ public sealed class SeedDeDesenvolvimento(
         if (clinica.Convenios is null)
         {
             clinica.InformarConvenios(convenios);
+        }
+    }
+
+    private static void GarantirPagamentoETelefone(Clinica clinica, string formasDePagamento, string telefonePrincipal)
+    {
+        if (clinica.FormasDePagamento is null)
+        {
+            clinica.InformarFormasDePagamento(formasDePagamento);
+        }
+
+        if (clinica.TelefonePrincipal is null)
+        {
+            clinica.InformarTelefonePrincipal(telefonePrincipal);
         }
     }
 

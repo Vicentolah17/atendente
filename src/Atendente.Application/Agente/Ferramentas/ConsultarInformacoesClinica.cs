@@ -3,7 +3,7 @@ using Atendente.Application.Ia;
 
 namespace Atendente.Application.Agente.Ferramentas;
 
-/// <summary>Os dados fixos da clínica: nome, área, endereço e convênios.</summary>
+/// <summary>Os dados fixos da clínica: nome, área, endereço, convênios, formas de pagamento e telefone.</summary>
 public sealed class ConsultarInformacoesClinica : IFerramentaDoAgente
 {
     public const string Nome = "consultar_informacoes_clinica";
@@ -12,9 +12,9 @@ public sealed class ConsultarInformacoesClinica : IFerramentaDoAgente
 
     public FerramentaLlm Definicao { get; } = new(
         Nome,
-        "Devolve o nome, a área de atuação, o endereço e os convênios aceitos pela clínica. " +
-        "Use quando o paciente perguntar onde fica a clínica, se atende algum convênio ou plano de saúde, " +
-        "ou outra informação geral da clínica.",
+        "Devolve o nome, a área de atuação, o endereço, os convênios aceitos, as formas de pagamento e o " +
+        "telefone principal da clínica. Use quando o paciente perguntar onde fica a clínica, se atende algum " +
+        "convênio ou plano de saúde, como pode pagar, se parcela, ou outra informação geral da clínica.",
         JsonDasFerramentas.Esquema(new
         {
             type = "object",
@@ -33,6 +33,8 @@ public sealed class ConsultarInformacoesClinica : IFerramentaDoAgente
             Area = clinica.Nicho,
             Endereco = clinica.Endereco ?? NaoCadastrado,
             Convenios = clinica.Convenios ?? NaoCadastrado,
+            FormasDePagamento = clinica.FormasDePagamento ?? NaoCadastrado,
+            TelefonePrincipal = clinica.TelefonePrincipal is { } telefone ? JsonDasFerramentas.Telefone(telefone) : NaoCadastrado,
         }));
     }
 }

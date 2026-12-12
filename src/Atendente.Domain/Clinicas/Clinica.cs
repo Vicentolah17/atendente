@@ -10,6 +10,7 @@ public sealed class Clinica
     public const int TamanhoMaximoEndereco = 300;
     public const int TamanhoMaximoFusoHorario = 60;
     public const int TamanhoMaximoConvenios = 500;
+    public const int TamanhoMaximoFormasDePagamento = 500;
     public const int TamanhoMinimoTelefone = 10;
     public const int TamanhoMaximoTelefone = 15;
 
@@ -43,8 +44,20 @@ public sealed class Clinica
     /// </summary>
     public string? Convenios { get; private set; }
 
+    /// <summary>
+    /// Formas de pagamento, parcelamento e condições, em texto livre, como a clínica informou
+    /// (ex.: "Pix com 5% de desconto; crédito em até 3x sem juros"). Vazio: o agente não pode concluir nada.
+    /// </summary>
+    public string? FormasDePagamento { get; private set; }
+
     /// <summary>WhatsApp da recepção, que recebe o aviso das conversas transferidas. Vazio: sem aviso.</summary>
     public string? TelefoneDaRecepcao { get; private set; }
+
+    /// <summary>
+    /// Número principal da clínica, pelo qual a equipe chama o paciente depois de uma transferência.
+    /// O agente avisa o paciente de qual número vem o contato. Vazio: o agente não cita número.
+    /// </summary>
+    public string? TelefonePrincipal { get; private set; }
 
     public DateTimeOffset CriadaEm { get; private set; }
 
@@ -94,28 +107,24 @@ public sealed class Clinica
     public void InformarConvenios(string? convenios) =>
         Convenios = string.IsNullOrWhiteSpace(convenios) ? null : Validar(convenios, TamanhoMaximoConvenios, nameof(convenios));
 
+    public void InformarFormasDePagamento(string? formasDePagamento) =>
+        FormasDePagamento = string.IsNullOrWhiteSpace(formasDePagamento)
+            ? null
+            : Validar(formasDePagamento, TamanhoMaximoFormasDePagamento, nameof(formasDePagamento));
+
     /// <summary>
     /// Informa o WhatsApp da recepção (o celular comum da equipe), que recebe o aviso de cada
     /// conversa transferida. Só dígitos, com o código do país, como "5563999990000"; vazio desliga o aviso.
     /// </summary>
-    public void InformarTelefoneDaRecepcao(string? telefone)
-    {
-        if (string.IsNullOrWhiteSpace(telefone))
-        {
-            TelefoneDaRecepcao = null;
-            return;
-        }
+    public void InformarTelefoneDaRecepcao(string? telefone) =>
+        TelefoneDaRecepcao = ValidarTelefone(telefone, "O telefone da recepção", nameof(telefone));
 
-        var limpo = telefone.Trim().TrimStart('+');
-        if (limpo.Length is < TamanhoMinimoTelefone or > TamanhoMaximoTelefone || !limpo.All(char.IsAsciiDigit))
-        {
-            throw new ArgumentException(
-                $"O telefone da recepção deve ter de {TamanhoMinimoTelefone} a {TamanhoMaximoTelefone} dígitos, com o código do país.",
-                nameof(telefone));
-        }
-
-        TelefoneDaRecepcao = limpo;
-    }
+    /// <summary>
+    /// Informa o número principal da clínica, de onde a equipe chama o paciente. Só dígitos, com o
+    /// código do país, como "5563999990000"; vazio apaga.
+    /// </summary>
+    public void InformarTelefonePrincipal(string? telefone) =>
+        TelefonePrincipal = ValidarTelefone(telefone, "O telefone principal", nameof(telefone));
 
     public void ConfigurarAgente(ConfiguracaoAgente configuracao)
     {
@@ -182,6 +191,24 @@ public sealed class Clinica
         ArgumentException.ThrowIfNullOrWhiteSpace(valor, nomeDoCampo);
         var limpo = valor.Trim();
         ArgumentOutOfRangeException.ThrowIfGreaterThan(limpo.Length, tamanhoMaximo, nomeDoCampo);
+
+        return limpo;
+    }
+
+    private static string? ValidarTelefone(string? telefone, string descricao, string nomeDoCampo)
+    {
+        if (string.IsNullOrWhiteSpace(telefone))
+        {
+            return null;
+        }
+
+        var limpo = telefone.Trim().TrimStart('+');
+        if (limpo.Length is < TamanhoMinimoTelefone or > TamanhoMaximoTelefone || !limpo.All(char.IsAsciiDigit))
+        {
+            throw new ArgumentException(
+                $"{descricao} deve ter de {TamanhoMinimoTelefone} a {TamanhoMaximoTelefone} dígitos, com o código do país.",
+                nomeDoCampo);
+        }
 
         return limpo;
     }

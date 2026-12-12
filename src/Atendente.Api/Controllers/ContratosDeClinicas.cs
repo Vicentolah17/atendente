@@ -11,7 +11,9 @@ public sealed record CadastroDaClinica(
     [MaxLength(Clinica.TamanhoMaximoFusoHorario)] string? FusoHorario,
     [MaxLength(Clinica.TamanhoMaximoEndereco)] string? Endereco,
     [MaxLength(Clinica.TamanhoMaximoConvenios)] string? Convenios,
-    [MaxLength(20)] string? TelefoneDaRecepcao);
+    [MaxLength(20)] string? TelefoneDaRecepcao,
+    [MaxLength(Clinica.TamanhoMaximoFormasDePagamento)] string? FormasDePagamento = null,
+    [MaxLength(20)] string? TelefonePrincipal = null);
 
 /// <summary>
 /// Como o agente da clínica se comporta. O que vier vazio segue o padrão da plataforma, inclusive os
@@ -55,7 +57,9 @@ public sealed record DetalhesDaClinica(
     string FusoHorario,
     string? Endereco,
     string? Convenios,
+    string? FormasDePagamento,
     string? TelefoneDaRecepcao,
+    string? TelefonePrincipal,
     DateTimeOffset CriadaEm,
     int RetencaoEmMeses,
     AgenteDaClinica Agente,
@@ -69,7 +73,9 @@ public sealed record DetalhesDaClinica(
         clinica.FusoHorario,
         clinica.Endereco,
         clinica.Convenios,
+        clinica.FormasDePagamento,
         clinica.TelefoneDaRecepcao,
+        clinica.TelefonePrincipal,
         clinica.CriadaEm,
         clinica.RetencaoEmMeses,
         AgenteDaClinica.De(clinica.Agente),

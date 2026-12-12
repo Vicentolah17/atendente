@@ -40,10 +40,12 @@ public class FerramentasTests
     }
 
     [Fact]
-    public async Task ConsultarInformacoesClinica_ClinicaCompleta_DevolveNomeAreaEnderecoEConvenios()
+    public async Task ConsultarInformacoesClinica_ClinicaCompleta_DevolveNomeAreaEnderecoConveniosPagamentoETelefone()
     {
         var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora, endereco: "Quadra Fictícia, Palmas-TO");
         clinica.InformarConvenios("Só particular.");
+        clinica.InformarFormasDePagamento("Pix e cartão.");
+        clinica.InformarTelefonePrincipal("5563900000001");
 
         var json = await Executar(new ConsultarInformacoesClinica(), new { }, clinica);
 
@@ -51,6 +53,8 @@ public class FerramentasTests
         Assert.Equal("Estética", json.GetProperty("area").GetString());
         Assert.Equal("Quadra Fictícia, Palmas-TO", json.GetProperty("endereco").GetString());
         Assert.Equal("Só particular.", json.GetProperty("convenios").GetString());
+        Assert.Equal("Pix e cartão.", json.GetProperty("formas_de_pagamento").GetString());
+        Assert.Equal("(63) 90000-0001", json.GetProperty("telefone_principal").GetString());
     }
 
     [Fact]
@@ -60,6 +64,23 @@ public class FerramentasTests
 
         Assert.StartsWith("não cadastrado", json.GetProperty("endereco").GetString(), StringComparison.Ordinal);
         Assert.StartsWith("não cadastrado", json.GetProperty("convenios").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith("não cadastrado", json.GetProperty("formas_de_pagamento").GetString(), StringComparison.Ordinal);
+        Assert.StartsWith("não cadastrado", json.GetProperty("telefone_principal").GetString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("5563900000001", "(63) 90000-0001")]
+    [InlineData("556332140000", "(63) 3214-0000")]
+    [InlineData("351910000000", "+351910000000")]
+    public void Telefone_DigitosComCodigoDoPais_FicaNoFormatoQueOPacienteLe(string digitos, string esperado)
+    {
+        Assert.Equal(esperado, JsonDasFerramentas.Telefone(digitos));
+    }
+
+    [Fact]
+    public void ProximoPassoComTelefone_CitaONumeroPeloQualAEquipeVaiChamar()
+    {
+        Assert.Contains("(63) 90000-0001", TransferirParaHumano.ProximoPassoComTelefone("(63) 90000-0001"), StringComparison.Ordinal);
     }
 
     [Fact]

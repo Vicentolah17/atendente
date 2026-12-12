@@ -107,6 +107,8 @@ public class SeedDeDesenvolvimentoTests(ApiComPostgresFactory postgres)
         var fisioterapia = clinicas.Single(c => c.Nome == SeedDeDesenvolvimento.NomeFisioterapia);
         Assert.Equal(SeedDeDesenvolvimento.ConveniosDaEstetica, estetica.Convenios);
         Assert.Equal(SeedDeDesenvolvimento.ConveniosDaFisioterapia, fisioterapia.Convenios);
+        Assert.Equal(SeedDeDesenvolvimento.PagamentoDaEstetica, estetica.FormasDePagamento);
+        Assert.Equal(SeedDeDesenvolvimento.TelefonePrincipalDaFisioterapia, fisioterapia.TelefonePrincipal);
 
         var (procedimentosEstetica, horariosEstetica) = await CatalogoDe(fila, estetica.Id);
         Assert.Contains(procedimentosEstetica, p => p.Nome == "Limpeza de pele" && p.Preco == Preco.Fixo(150m));

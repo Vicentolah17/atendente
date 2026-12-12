@@ -41,6 +41,22 @@ internal static class JsonDasFerramentas
         return string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
     }
 
+    /// <summary>
+    /// O telefone como o paciente lê: "(63) 99999-0000" para números do Brasil, "+" e os dígitos para
+    /// os demais. Recebe só dígitos, com o código do país, como o cadastro guarda.
+    /// </summary>
+    public static string Telefone(string digitos)
+    {
+        if (digitos.StartsWith("55", StringComparison.Ordinal) && digitos.Length is 12 or 13)
+        {
+            var ddd = digitos[2..4];
+            var numero = digitos[4..];
+            return $"({ddd}) {numero[..^4]}-{numero[^4..]}";
+        }
+
+        return $"+{digitos}";
+    }
+
     /// <summary>O preço como o paciente deve ouvir: o tipo já vem escrito junto do valor.</summary>
     public static string Preco(Preco preco) => preco.Tipo switch
     {

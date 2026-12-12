@@ -282,6 +282,73 @@ public class ClinicaTests
     }
 
     [Fact]
+    public void InformarFormasDePagamento_TextoComEspacos_GuardaSemOsEspacos()
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        clinica.InformarFormasDePagamento("  Pix e cartão. ");
+
+        Assert.Equal("Pix e cartão.", clinica.FormasDePagamento);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void InformarFormasDePagamento_Vazio_VoltaParaNaoInformado(string? formasDePagamento)
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+        clinica.InformarFormasDePagamento("Pix e cartão.");
+
+        clinica.InformarFormasDePagamento(formasDePagamento);
+
+        Assert.Null(clinica.FormasDePagamento);
+    }
+
+    [Fact]
+    public void InformarFormasDePagamento_MaiorQueOLimite_LancaArgumentOutOfRangeException()
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => clinica.InformarFormasDePagamento(new string('a', Clinica.TamanhoMaximoFormasDePagamento + 1)));
+    }
+
+    [Theory]
+    [InlineData("5563900000001", "5563900000001")]
+    [InlineData(" +5563900000001 ", "5563900000001")]
+    public void InformarTelefonePrincipal_TelefoneValido_GuardaSoOsDigitos(string telefone, string esperado)
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        clinica.InformarTelefonePrincipal(telefone);
+
+        Assert.Equal(esperado, clinica.TelefonePrincipal);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public void InformarTelefonePrincipal_Vazio_TiraOTelefone(string? telefone)
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+        clinica.InformarTelefonePrincipal("5563900000001");
+
+        clinica.InformarTelefonePrincipal(telefone);
+
+        Assert.Null(clinica.TelefonePrincipal);
+    }
+
+    [Theory]
+    [InlineData("63 90000-0001")]
+    [InlineData("556390")]
+    public void InformarTelefonePrincipal_ForaDoFormato_LancaArgumentException(string telefone)
+    {
+        var clinica = Clinica.Criar("Clínica Fictícia", "Estética", Agora);
+
+        Assert.Throws<ArgumentException>(() => clinica.InformarTelefonePrincipal(telefone));
+    }
+
+    [Fact]
     public void NumeroWhatsApp_FicaForaDoFiltroDeTenant_NaoImplementaIPertenceAClinica()
     {
         Assert.False(typeof(IPertenceAClinica).IsAssignableFrom(typeof(NumeroWhatsApp)));

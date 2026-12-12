@@ -41,7 +41,9 @@ public sealed class ClinicasController(AppDbContext contexto, ITenantContext ten
         var clinica = Clinica.Criar(
             cadastro.Nome, cadastro.Nicho, relogio.GetUtcNow(), FusoOuPadrao(cadastro.FusoHorario), cadastro.Endereco);
         clinica.InformarConvenios(cadastro.Convenios);
+        clinica.InformarFormasDePagamento(cadastro.FormasDePagamento);
         clinica.InformarTelefoneDaRecepcao(cadastro.TelefoneDaRecepcao);
+        clinica.InformarTelefonePrincipal(cadastro.TelefonePrincipal);
 
         contexto.Clinicas.Add(clinica);
         await contexto.SaveChangesAsync(cancellationToken);
@@ -71,7 +73,9 @@ public sealed class ClinicasController(AppDbContext contexto, ITenantContext ten
         {
             clinica.AtualizarCadastro(cadastro.Nome, cadastro.Nicho, FusoOuPadrao(cadastro.FusoHorario), cadastro.Endereco);
             clinica.InformarConvenios(cadastro.Convenios);
+            clinica.InformarFormasDePagamento(cadastro.FormasDePagamento);
             clinica.InformarTelefoneDaRecepcao(cadastro.TelefoneDaRecepcao);
+            clinica.InformarTelefonePrincipal(cadastro.TelefonePrincipal);
         }, cancellationToken);
 
     [HttpPut(RotaDaClinica + "/agente")]
